@@ -10,7 +10,7 @@
 <style>
 :root{--pri:#1a6f9e;--pri-d:#145578;--bg:#f2f5f7;--card:#fff;--danger:#c0392b;--ok:#27ae60;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);max-width:640px;margin:0 auto;min-height:100vh;}
+body{font-family:"Times New Roman","宋体",serif;background:var(--bg);max-width:640px;margin:0 auto;min-height:100vh;}
 header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;}
 header h1{font-size:17px;flex:1;}
 header button{background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px 12px;border-radius:8px;font-size:14px;}
@@ -24,17 +24,20 @@ header button{background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px
 .btn.red{background:var(--danger);}
 .btn.sm{display:inline-block;width:auto;padding:8px 14px;font-size:14px;margin:0;}
 input,select{width:100%;padding:12px;border:1px solid #d5dde3;border-radius:10px;font-size:16px;background:#fff;}
+input,select,button,textarea{font-family:inherit;}
 label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .row{display:flex;gap:8px;align-items:center;}
 .row>*{flex:1;}
+.hint-icon{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;cursor:pointer;vertical-align:middle;margin-left:2px}
 .muted{color:#8a97a3;font-size:13px;}
 .srch-wrap{position:relative;}
-.sugg{background:#fff;border:1px solid #d5dde3;border-top:none;border-radius:0 0 10px 10px;max-height:240px;overflow-y:auto;margin-bottom:8px;}
+.sugg{position:absolute;top:100%;left:0;right:0;z-index:60;background:#fff;border:1px solid #d5dde3;border-radius:10px;max-height:240px;overflow-y:auto;box-shadow:0 6px 16px rgba(0,0,0,.12);margin-top:4px;}
 .sugg div{padding:10px 12px;border-bottom:1px solid #eee;font-size:15px;}
 .sugg div:active{background:#eef4f8;}
-.sp-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef1f3;}
+.sp-row{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid #eef1f3;}
 .sp-name{flex:1;font-size:15px;overflow:hidden;}
 .sp-name .lat{display:block;font-style:italic;color:#8a97a3;font-size:12px;}
+.sp-name .door{display:inline;font-weight:normal;font-style:normal;}
 .cnt-btn{width:44px;height:44px;border:none;border-radius:10px;background:#e3ecf2;font-size:22px;color:var(--pri);flex-shrink:0;}
 .cnt-val{width:56px;text-align:center;font-size:18px;font-weight:600;padding:8px 4px;flex-shrink:0;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#5a6a75;}
@@ -51,6 +54,19 @@ table.res th{background:#eef4f8;position:sticky;top:0;}
 h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 .empty{text-align:center;color:#8a97a3;padding:40px 0;font-size:14px;}
 .chip{display:inline-block;background:#e3ecf2;color:var(--pri-d);border-radius:8px;padding:3px 10px;font-size:12px;margin:2px;}
+.dl-sm{padding:8px 1px;font-size:12.5px;line-height:1.5;margin-top:0;border-radius:11px;white-space:nowrap;}
+#spRows{height:calc(100vh - 342px);height:calc(100dvh - 342px);overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.sp-name{font-size:13px;}
+.sp-name .lat{font-size:11px;}
+.sp-count{font-size:11px;color:#8a97a3;margin-top:2px;word-break:break-all;overflow:visible;}
+#spCountTitle{text-align:center;font-size:14px;color:var(--pri-d);padding:2px 0 8px;font-weight:bold;}
+#ptRow{display:flex;align-items:center;gap:6px;margin-bottom:12px;}
+#ptSaved{white-space:nowrap;font-size:13px;color:#5a6a75;flex-shrink:0;}
+#ptChipsFlex{flex:1;min-width:0;overflow-x:auto;}
+#btnBar{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border:1px solid #e0e6ea;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
+#btnBar .btn{white-space:nowrap;font-size:15px;padding:12px 6px;}
+#btnBar .btn{margin-top:0;}
+#vCount{padding-bottom:12px;}
 </style>
 
 <style>
@@ -62,6 +78,8 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 .pwd-box button:active{opacity:.85}
 .pwd-err{color:#c0392b;font-size:10pt;margin-top:8px;min-height:16px}
 </style>
+<base target="_blank">
+<base target="_blank">
 </head>
 <body>
 <div id="pwdOverlay" class="pwd-overlay">
@@ -94,19 +112,23 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 </div>
 <!-- 视图2：计数 -->
 <div id="vCount" class="view">
-<div id="ptChips" class="tbl-wrap" style="margin-bottom:8px"></div>
-<div class="topbar">
-<span id="countProgress">已保存点位：0</span>
-<button class="btn sm gray" onclick="goExport()">导出 ›</button>
+<div id="ptRow">
+<span id="ptSaved">已保存点位：0</span>
+<div id="ptChipsFlex"><div id="ptChips" style="white-space:nowrap"></div></div>
+<button class="btn sm green" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goExport()">导出 ›</button>
 </div>
 <div class="card srch-wrap">
-<input id="spSearch" placeholder="搜索物种（中文或拉丁文）…" oninput="onSearch()" autocomplete="off">
-<div id="sugg" class="sugg" style="display:none"></div>
-<button class="btn sm gray" style="margin-top:8px" onclick="addCustom()">＋ 添加名录外物种</button>
+<div style="display:flex;gap:8px;align-items:center">
+<input id="spSearch" placeholder="搜索物种（中文或拉丁文）…" oninput="onSearch()" autocomplete="off" style="flex:1;min-width:0">
+<button class="btn sm gray" style="margin:0;white-space:nowrap;flex-shrink:0" onclick="addCustom()">添加名录外物种</button>
 </div>
-<div class="card" id="spList"></div>
-<button class="btn green" id="btnFinish" onclick="openFinishModal()">✓ 完成本罐（保存点位）</button>
-<button class="btn gray" onclick="resetCounts()">清空当前计数</button>
+<div id="sugg" class="sugg" style="display:none"></div>
+</div>
+<div class="card" id="spList"><div id="spCountTitle">本罐已选 0 种</div><div id="spRows"></div></div>
+<div id="btnBar">
+<button class="btn green" id="btnFinish" onclick="openFinishModal()" style="flex:1">✓ 完成本罐（保存点位）</button>
+<button class="btn gray" style="flex:1" onclick="resetCounts()">清空当前计数</button>
+</div>
 </div>
 <!-- 视图3：体积补录 -->
 <div id="vVolume" class="view">
@@ -121,12 +143,14 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div id="summaryInfo"></div>
 </div>
 <div id="resultTabs" class="card"></div>
-<div class="card">
+<div class="card" style="padding:10px 6px">
 <h4 class="sec">下载</h4>
-<button class="btn" onclick="downloadWord()">① 原始数据记录表（Word）</button>
-<button class="btn" onclick="downloadJiShu()">② 计数数据（Excel）</button>
-<button class="btn green" onclick="downloadFull()">③ 鉴定数据（带公式 Excel）</button>
-<button class="btn gray" onclick="downloadAll()">④ 全部下载（打包）</button>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+<button class="btn green dl-sm" onclick="downloadWord()">① 原始数据记录表(Word)</button>
+<button class="btn green dl-sm" onclick="downloadJiShu()">② 纯计数数据(Excel)</button>
+<button class="btn green dl-sm" onclick="downloadFull()">③ 完整鉴定数据(Excel带计算公式)</button>
+<button class="btn green dl-sm" onclick="downloadAll()">④ 全部下载(.zip)</button>
+</div>
 </div>
 </div>
 <!-- 弹窗：点位参数 -->
@@ -134,30 +158,74 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div class="modal">
 <h3>保存点位</h3>
 <label>点位名称（如 M1）</label><input id="fPoint" placeholder="M1">
-<label>采样体积（mL，1 L 水填 1000）</label><input id="fSampleVol" type="number" placeholder="1000">
+<label>采样体积（mL）</label><input id="fSampleVol" type="number" placeholder="1000">
 <label>浓缩体积（mL）</label><input id="fConcVol" type="number" placeholder="50">
-<label>计数框观察体积（mL）</label><input id="fObsVol" type="number" value="0.1">
+<label>计数框容积（mL）</label><input id="fObsVol" type="number" value="0.1">
 <label>计数方法</label>
 <select id="fMethod" onchange="onMethodChange()">
-<option value="hangge">行格法（固定第2、5、8行，共30格）</option>
-<option value="duijiao">对角线法（固定30格）</option>
+<option value="hangge">行格法（第二、五、八行，共30个小格）</option>
+<option value="duijiao">对角线法（每0.1mL样品计数5或10格，共30个小格）</option>
 <option value="shiye">视野法（自填视野数+视野直径）</option>
-<option value="quarpian">全片（100格）</option>
+<option value="quarpian">全片（第一到十行，共100个小格）</option>
 </select>
 <div id="wrapFields" style="display:none">
 <label>视野数（个）</label><input id="fFields" type="number" placeholder="如 20">
-<label>视野直径（mm）</label><input id="fDiam" type="number" step="0.01" placeholder="如 0.50">
+<label>视野直径（mm）<span class="hint-icon" onclick="alert('视野直径计算方法：显微镜目镜FN÷物镜倍数')">?</span></label><input id="fDiam" type="number" step="0.01" placeholder="如 0.50">
 </div>
 <div id="missWarn" class="warn"></div>
 <button class="btn green" onclick="savePoint()">保存</button>
 <button class="btn gray" onclick="closeModal()">取消</button>
 </div>
 </div>
+<!-- 弹窗：补录体积 -->
+<div id="volModal" class="modal-mask">
+<div class="modal">
+<h3>补录物种体积</h3>
+<div id="volModalList"></div>
+<button class="btn green" onclick="confirmVolAndDownload()">✓ 已完成，开始下载</button>
+<button class="btn gray" onclick="closeVolModal()">取消</button>
+</div>
+</div>
+<!-- 弹窗：添加名录外物种 -->
+<div id="addSpModal" class="modal-mask">
+<div class="modal">
+<h3>添加名录外物种</h3>
+<div class="muted" style="margin-bottom:4px">带 * 为必填，其余可留空</div>
+<label>拉丁文 *</label><input id="cLat" placeholder="如 Microcystis sp.">
+<label>种（中文名）*</label><input id="cCn" placeholder="如 微囊藻">
+<label>门 *</label><input id="cDoor" list="doorList" placeholder="如 蓝藻门">
+<datalist id="doorList"><option>蓝藻门</option><option>隐藻门</option><option>甲藻门</option><option>金藻门</option><option>黄藻门</option><option>硅藻门</option><option>裸藻门</option><option>绿藻门</option></datalist>
+<label>纲</label><input id="cGang" placeholder="可留空">
+<label>目</label><input id="cMu" placeholder="可留空">
+<label>科</label><input id="cKe" placeholder="可留空">
+<label>属</label><input id="cShu" placeholder="可留空">
+<button class="btn green" onclick="saveCustomSp()">✓ 添加</button>
+<button class="btn gray" onclick="closeAddSpModal()">取消</button>
+</div>
+</div>
+<!-- 弹窗：保存点位后录入体积 -->
+<div id="saveVolModal" class="modal-mask">
+<div class="modal">
+<h3>录入本罐物种体积</h3>
+<div class="muted">已填过体积的物种：可留空保持不变，重新填写则取两次的平均值；未填过的物种必须填写</div>
+<div id="saveVolList"></div>
+<button class="btn green" onclick="confirmSaveVol()">✓ 完成</button>
+</div>
+</div>
 <script>
 let SPECIES=JSON.parse(localStorage.getItem('phyto_species')||'[]');
 let SP_INDEX={};
-function rebuildIndex(){SP_INDEX={};SPECIES.forEach((s,i)=>SP_INDEX[s['拉丁文']]=i);}
+function normLat(s){return String(s==null?'':s).trim().replace(/\s+/g,' ').toLowerCase();}
+function rebuildIndex(){ // 按标准化拉丁文去重（忽略大小写和多余空格，保留第一条）
+SP_INDEX={};const seen={};
+SPECIES=SPECIES.filter(s=>{const k=normLat(s['拉丁文']);if(!k||seen[k])return false;seen[k]=true;return true;});
+SPECIES.forEach((s,i)=>SP_INDEX[s['拉丁文']]=i);}
 rebuildIndex();
+(function(){
+const c=JSON.parse(localStorage.getItem('phyto_custom_species')||'[]');
+c.forEach(s=>{if(SP_INDEX[s['拉丁文']]===undefined){SPECIES.push(s);}});
+rebuildIndex();
+})();
 function importSpecies(inp){
 const f=inp.files[0]; if(!f)return;
 const wb=new ExcelJS.Workbook();
@@ -209,7 +277,7 @@ updateSpInfo();
 const DB_KEY='phyto_v1';
 let DB = JSON.parse(localStorage.getItem(DB_KEY)||'{"batches":[]}');
 function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
-let cur = {batchId:null, counts:{}, editPointId:null, steps:{}};
+let cur = {batchId:null, counts:{}, editPointId:null, steps:{}, dirty:false};
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function getBatch(){ return DB.batches.find(b=>b.id===cur.batchId); }
 const VIEWS=['vBatches','vCount','vVolume','vExport'];
@@ -217,7 +285,7 @@ function show(v){
 VIEWS.forEach(x=>document.getElementById(x).classList.toggle('on',x===v));
 document.getElementById('btnBack').style.display = (v==='vBatches')?'none':'inline-block';
 document.getElementById('hdrTitle').textContent =
-{vBatches:'浮游植物鉴定助手',vCount:'计数录入',vVolume:'补录体积',vExport:'结果与导出'}[v];
+{vBatches:'浮游植物鉴定助手',vCount:'计数录入',vVolume:'补录体积',vExport:'结果与下载'}[v];
 }
 document.getElementById('btnBack').onclick=()=>{
 const curView=document.querySelector('.view.on').id;
@@ -258,7 +326,7 @@ const box=document.getElementById('sugg');
 if(!q){box.style.display='none';return;}
 const hit=SPECIES.filter(s=>s['种'].toLowerCase().includes(q)||s['拉丁文'].toLowerCase().includes(q)).slice(0,30);
 if(!hit.length){box.style.display='none';return;}
-box.innerHTML=hit.map(s=>`<div onclick="pickSpecies(${SP_INDEX[s['拉丁文']]})"><i>${esc(s['拉丁文'])}</i>　${esc(s['种'])} <span class="muted">${esc(s['门'])}</span></div>`).join('');
+box.innerHTML=hit.map(s=>`<div onclick="pickSpecies(${SP_INDEX[s['拉丁文']]})">${latHTML(s['拉丁文'])}　${esc(s['种'])} <span class="muted">${esc(s['门'])}</span></div>`).join('');
 box.style.display='block';
 }
 function pickSpecies(i){
@@ -268,15 +336,33 @@ if(isNew){cur.counts[s['拉丁文']]=0;cur.steps[s['拉丁文']]=[];}
 document.getElementById('spSearch').value=''; document.getElementById('sugg').style.display='none';
 renderCount();
 if(isNew){
-const rows=document.querySelectorAll('.sp-row');
-const el=rows[rows.length-1];
+const rows=document.querySelectorAll('#spRows .sp-row');
+const el=rows[0];
 if(el){el.style.background='#fff3d6';el.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{el.style.background='';},1600);}
 }
 }
 function addCustom(){
-const name=prompt('输入物种拉丁文名称（名录外物种，分类信息留空）：');
-if(!name) return;
-if(!(name in cur.counts)){cur.counts[name]=0;cur.steps[name]=[];}
+document.getElementById('addSpModal').classList.add('on');
+}
+function closeAddSpModal(){
+document.getElementById('addSpModal').classList.remove('on');
+}
+function saveCustomSp(){
+const v=id=>document.getElementById(id).value.trim();
+const lat=v('cLat'),cn=v('cCn'),door=v('cDoor');
+if(!lat){alert('拉丁文必填');return;}
+if(SPECIES.some(x=>normLat(x['拉丁文'])===normLat(lat))){alert('该拉丁文已在名录中，请直接搜索添加');return;}
+if(!cn){alert('种（中文名）必填');return;}
+if(!door){alert('门必填（用于各门密度统计）');return;}
+const s={'门':door,'纲':v('cGang'),'目':v('cMu'),'科':v('cKe'),'属':v('cShu'),'种':cn,'拉丁文':lat};
+SPECIES.push(s);rebuildIndex();
+const c=JSON.parse(localStorage.getItem('phyto_custom_species')||'[]');
+c.push(s);localStorage.setItem('phyto_custom_species',JSON.stringify(c));
+localStorage.setItem('phyto_species',JSON.stringify(SPECIES));
+updateSpInfo();
+['cLat','cCn','cDoor','cGang','cMu','cKe','cShu'].forEach(id=>document.getElementById(id).value='');
+document.getElementById('addSpModal').classList.remove('on');
+if(!(lat in cur.counts)){cur.counts[lat]=0;cur.steps[lat]=[];cur.dirty=true;}
 renderCount();
 }
 function renderPointChips(){
@@ -288,23 +374,29 @@ el.innerHTML=b.points.map(p=>'<span class="chip" style="'+(cur.editPointId===p.i
 }
 function loadPointForEdit(id){
 const b=getBatch();const p=b.points.find(x=>x.id===id);if(!p)return;
-if(Object.keys(cur.counts).length&&!confirm('当前有未保存的计数，载入点位 '+p.name+' 将丢弃这些计数，继续？'))return;
-cur.counts=JSON.parse(JSON.stringify(p.counts));cur.steps=JSON.parse(JSON.stringify(p.steps||{}));cur.editPointId=id;renderCount();
+if(id!==cur.editPointId){
+const hasUnsaved=cur.editPointId?cur.dirty:(Object.keys(cur.counts).length>0);
+if(hasUnsaved&&!confirm('当前有未保存的计数，载入点位 '+p.name+' 将丢弃这些计数，继续？'))return;
+}
+cur.counts=JSON.parse(JSON.stringify(p.counts));cur.steps=JSON.parse(JSON.stringify(p.steps||{}));cur.editPointId=id;cur.dirty=false;renderCount();
 window.scrollTo(0,0);
 }
-function exitEdit(){cur.counts={};cur.editPointId=null;cur.steps={};renderCount();}
+function exitEdit(){
+if(cur.editPointId&&cur.dirty&&!confirm('当前点位有未保存的更改，切换到新点位将丢弃这些更改，继续？'))return;
+cur.counts={};cur.editPointId=null;cur.steps={};cur.dirty=false;renderCount();
+}
 function deletePoint(id){
 if(!confirm('删除该点位？（不可恢复）'))return;
 const b=getBatch();b.points=b.points.filter(x=>x.id!==id);
 if(cur.editPointId===id){cur.editPointId=null;cur.counts={};}
 saveDB();renderCount();
 }
-function resetCounts(){ if(confirm('清空当前所有计数？（已保存的点位不受影响）')){cur.counts={};cur.steps={};renderCount();} }
+function resetCounts(){ if(confirm('清空当前所有计数？（已保存的点位不受影响）')){cur.counts={};cur.steps={};cur.dirty=false;renderCount();} }
 function addStep(lat,n){
 n=parseInt(n); if(!(n>0))return;
 (cur.steps[lat]=cur.steps[lat]||[]).push(n);
 cur.counts[lat]=(cur.steps[lat]).reduce((a,b)=>a+b,0);
-renderCount();
+cur.dirty=true;renderCount();
 }
 function addStepFromInput(lat,idx){
 const el=document.getElementById('in_'+idx);
@@ -316,33 +408,42 @@ const a=cur.steps[lat]; if(!a||!a.length)return;
 a.pop();
 if(!a.length){delete cur.steps[lat];delete cur.counts[lat];}
 else cur.counts[lat]=a.reduce((x,y)=>x+y,0);
-renderCount();
+cur.dirty=true;renderCount();
 }
 function removeSp(lat){
-delete cur.steps[lat]; delete cur.counts[lat]; renderCount();
+delete cur.steps[lat]; delete cur.counts[lat]; cur.dirty=true; renderCount();
+}
+function latHTML(lat){ // 拉丁文：sp.不斜体
+const m=lat.match(/^(.*?)(\s+sp\.?)$/i);
+if(m) return '<i>'+esc(m[1])+'</i><span style="font-style:normal">'+esc(m[2])+'</span>';
+return '<i>'+esc(lat)+'</i>';
 }
 function renderCount(){
 renderPointChips();
-const keys=Object.keys(cur.counts);
-document.getElementById('countProgress').textContent='已保存点位：'+getBatch().points.length+'（本罐已选 '+keys.length+' 种）';
-const el=document.getElementById('spList');
+const keys=Object.keys(cur.counts).reverse(); // 新添加的在上
+document.getElementById('ptSaved').textContent='已保存点位：'+getBatch().points.length;
+document.getElementById('spCountTitle').textContent='本罐已选 '+Object.keys(cur.counts).length+' 种';
+const el=document.getElementById('spRows');
 if(!keys.length){el.innerHTML='<div class="empty">搜索并点击物种开始计数<br>或添加名录外物种</div>';return;}
-el.innerHTML=keys.map((lat,idx)=>{
+el.innerHTML=keys.map((lat)=>{
 const i=SP_INDEX[lat]; const s=i!==undefined?SPECIES[i]:null;
 const zh=s? s['种'] : '(名录外) '+lat;
 const steps=cur.steps[lat]||[];
 const total=steps.reduce((a,b)=>a+b,0);
 const proc=steps.length? steps.join('+')+' = <b>'+total+'</b>' : '未计数';
-return `<div class="sp-row" style="flex-wrap:wrap">
-<div class="sp-name">${s?esc(zh):'<i>'+esc(lat)+'</i>'}${s?`<span class="lat">${esc(lat)} · ${esc(s['门'])}</span>`:''}</div>
-<div style="width:100%;display:flex;align-items:center;gap:6px;margin-top:6px">
-<span class="muted" style="flex:1;min-width:0;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px">${proc}</span>
-<button class="cnt-btn" onclick="addStep('${esc(lat)}',1)">+1</button>
-<input id="in_${idx}" type="number" min="1" style="width:56px;flex-shrink:0;padding:9px 4px;text-align:center;font-size:15px" placeholder="数量">
-<button class="cnt-btn" style="font-size:15px" onclick="addStepFromInput('${esc(lat)}',${idx})">加</button>
-<button class="cnt-btn" style="font-size:15px" onclick="undoStep('${esc(lat)}')">↩</button>
-<button class="cnt-btn" style="font-size:14px;color:${'var(--danger)'}" onclick="removeSp('${esc(lat)}')">✕</button>
-</div></div>`;
+const ri=Object.keys(cur.counts).indexOf(lat);
+return `<div class="sp-row" style="display:block">
+<div style="display:flex;align-items:flex-start;gap:6px">
+<div class="sp-name" style="flex:1;min-width:0">${s?esc(zh):latHTML(lat)}${s?`<span class="lat">${latHTML(lat)}<b class="door"> · ${esc(s['门'])}</b></span>`:''}</div>
+<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
+<button class="cnt-btn" style="width:30px;height:30px;font-size:13px;border-radius:8px" onclick="addStep('${esc(lat)}',1)">+1</button>
+<input id="in_${ri}" type="number" min="1" style="width:36px;height:30px;padding:2px 1px;text-align:center;font-size:12px;flex-shrink:0" placeholder="数量">
+<button class="cnt-btn" style="width:30px;height:30px;font-size:12px;border-radius:8px" onclick="addStepFromInput('${esc(lat)}',${ri})">加</button>
+<button class="cnt-btn" style="width:30px;height:30px;font-size:12px;border-radius:8px" onclick="undoStep('${esc(lat)}')">↩</button>
+<button class="cnt-btn" style="width:30px;height:30px;font-size:11px;border-radius:8px;color:${'var(--danger)'}" onclick="removeSp('${esc(lat)}')">✕</button>
+</div></div>
+<div class="sp-count">${proc}</div>
+</div>`;
 }).join('');
 }
 
@@ -382,7 +483,7 @@ const ov=document.getElementById('fObsVol').value;
 const miss=[];
 if(!sv) miss.push('采样体积');
 if(!cv) miss.push('浓缩体积');
-if(!ov) miss.push('观察体积');
+if(!ov) miss.push('计数框容积');
 if(m==='shiye'){
 if(!document.getElementById('fFields').value) miss.push('视野数');
 if(!document.getElementById('fDiam').value) miss.push('视野直径');
@@ -390,7 +491,7 @@ if(!document.getElementById('fDiam').value) miss.push('视野直径');
 const w=document.getElementById('missWarn');
 if(miss.length){
 w.classList.add('on');
-w.innerHTML='⚠ 缺少：'+miss.join('、')+'。<br>仍可保存，但该点位只进入"原始计数 Excel"，不参与密度与指标计算。';
+w.innerHTML='⚠ 缺少：'+miss.join('、')+'。<br>仍可保存，但该点位只进行“纯计数数据（Excel）”，不参与密度与其他指标计算。';
 } else w.classList.remove('on');
 return miss.length===0;
 }
@@ -411,29 +512,59 @@ savedAt:new Date().toLocaleString('zh-CN')
 };
 if(cur.editPointId){const _i=b.points.findIndex(x=>x.id===cur.editPointId);if(_i>-1)b.points[_i]=p;cur.editPointId=null;}else b.points.push(p);
 saveDB();
-cur.counts={}; cur.steps={};
+const volLats=Object.keys(cur.counts).filter(l=>(cur.counts[l]||0)>0);
+cur.counts={}; cur.steps={}; cur.dirty=false; cur.editPointId=null;
 closeModal();
 document.getElementById('fPoint').value='';
 document.getElementById('fFields').value=''; document.getElementById('fDiam').value='';
 renderCount();
-alert('点位 '+p.name+' 已保存，可开始下一罐');
+if(volLats.length) openSaveVolModal(volLats);
+else alert('点位 '+p.name+' 已保存，可开始下一罐');
+}
+let SAVE_VOL_LATS=[];
+function openSaveVolModal(lats){
+const b=getBatch();
+SAVE_VOL_LATS=lats||Object.entries(cur.counts).filter(([l,n])=>n>0).map(([l])=>l);
+if(!SAVE_VOL_LATS.length)return;
+document.getElementById('saveVolList').innerHTML='<div class="card">'+SAVE_VOL_LATS.map((lat,idx)=>{
+const s=infoOf(lat);const v=b.volumes[lat];
+const filled=v!=null&&v>0;
+return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span></div>
+<input id="sv_${idx}" type="number" min="0" style="width:120px" placeholder="${filled?'已填'+v+'，可改':'必填'}" value="${filled?v:''}"></div>`;
+}).join('')+'</div>';
+document.getElementById('saveVolModal').classList.add('on');
+}
+function confirmSaveVol(){
+const b=getBatch();const miss=[];
+SAVE_VOL_LATS.forEach((lat,idx)=>{
+const raw=document.getElementById('sv_'+idx).value.trim();
+const old=b.volumes[lat];
+if(raw===''){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
+const nv=parseFloat(raw);
+if(!(nv>0)){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
+if(old!=null&&old>0){b.volumes[lat]=+((old+nv)/2).toFixed(6);}else{b.volumes[lat]=nv;}
+});
+if(miss.length){alert('以下物种必须填写体积：\n'+miss.join('、'));return;}
+saveDB();
+document.getElementById('saveVolModal').classList.remove('on');
+alert('体积已保存，可开始下一罐');
 }
 const METHOD_TXT={hangge:'行格法',duijiao:'对角线法',shiye:'视野法',quarpian:'全片'};
 const FRAME_AREA=400; // 20mm×20mm
-function countRange(p){ // 计数范围 mL；null=缺参数
+function countRange(p){ // 观察体积 mm³；null=缺参数
 if(p.obsVol==null) return null;
-if(p.method==='hangge'||p.method==='duijiao') return 30*0.001*(p.obsVol/0.1); // 30小格
-if(p.method==='quarpian') return p.obsVol;
+if(p.method==='hangge'||p.method==='duijiao') return 30*(p.obsVol/0.1); // 30小格×1mm³/格
+if(p.method==='quarpian') return p.obsVol*1000;
 if(p.method==='shiye'){
 if(p.fields==null||p.diam==null) return null;
-return p.fields*Math.PI*Math.pow(p.diam/2,2)/FRAME_AREA*p.obsVol;
+return p.fields*Math.PI*Math.pow(p.diam/2,2)/FRAME_AREA*p.obsVol*1000;
 }
 return null;
 }
 function densityOf(p,lat){ // cells/L；null=无法计算
 const cr=countRange(p), n=p.counts[lat]||0;
 if(cr==null||p.sampleVol==null||p.concVol==null) return null;
-return n*p.concVol/cr/(p.sampleVol/1000);
+return n*p.concVol*1000000/cr/p.sampleVol;
 }
 function volumeOf(lat){ const b=getBatch(); return b.volumes[lat]||null; }
 function biomassOf(p,lat){ // mg/L
@@ -491,9 +622,9 @@ document.getElementById('summaryInfo').innerHTML=html;
 if(!pts.length){document.getElementById('resultTabs').innerHTML='<div class="empty">还没有点位数据</div>';return;}
 const dom=dominance(b);
 const dRows=dom.filter(r=>r.Y>0.02);
-let h='<h4 class="sec">优势种（Y>0.02，共 '+dRows.length+' 种）</h4><table class="res tbl-wrap"><tr><th>种</th><th>拉丁文</th><th>总数</th><th>频率f</th><th>Y</th></tr>';
-h+=dom.slice(0,50).map(r=>{const s=infoOf(r.lat);return `<tr${r.Y>0.02?' style="background:#e8f6ee"':''}><td>${esc(s['种'])}</td><td><i>${esc(r.lat)}</i></td><td>${r.n}</td><td>${(r.f*100).toFixed(1)}%</td><td>${r.Y.toFixed(4)}</td></tr>`;}).join('');
-h+='</table><h4 class="sec">群落多样性指标（每点位）</h4><table class="res tbl-wrap"><tr><th>点位</th><th>S</th><th>N</th><th>香农H</th><th>均匀度J</th><th>Margalef</th><th>辛普森</th></tr>';
+let h='<h4 class="sec">优势种（Y>0.02，共 '+dRows.length+' 种）</h4><div style="max-height:300px;overflow-y:auto;border:1px solid #e0e6ea;border-radius:8px"><table class="res tbl-wrap"><tr><th>种</th><th>拉丁文</th><th>总数</th><th>频率f</th><th>Y</th></tr>';
+h+=dom.slice(0,50).map(r=>{const s=infoOf(r.lat);return `<tr${r.Y>0.02?' style="background:#e8f6ee"':''}><td>${esc(s['种'])}</td><td>${latHTML(r.lat)}</td><td>${r.n}</td><td>${(r.f*100).toFixed(1)}%</td><td>${r.Y.toFixed(4)}</td></tr>`;}).join('');
+h+='</table></div><h4 class="sec">群落多样性指标（每点位）</h4><table class="res tbl-wrap"><tr><th>点位</th><th>S</th><th>N</th><th>香农-维纳多样性指数</th><th>Pielou均匀度指数</th><th>Margalef丰富度指数</th><th>辛普森多样性指数</th></tr>';
 pts.forEach(p=>{const d=diversity(p); h+=`<tr><td>${esc(p.name)}</td>${d?`<td>${d.S}</td><td>${d.N}</td><td>${d.H.toFixed(3)}</td><td>${d.J.toFixed(3)}</td><td>${d.marg.toFixed(3)}</td><td>${d.simpson.toFixed(3)}</td>`:'<td colspan="6">无数值</td>'}</tr>`;});
 h+='</table>';
 document.getElementById('resultTabs').innerHTML=h;
@@ -509,50 +640,113 @@ function allSpeciesOfBatch(b){
 const set=new Set(); b.points.forEach(p=>Object.entries(p.counts).forEach(([l,n])=>{if(n>0)set.add(l);}));
 return [...set];
 }
+const DOOR_ORDER=['蓝藻门','硅藻门','金藻门','黄藻门','甲藻门','隐藻门','裸藻门','绿藻门'];
+function doorIdx(d){const i=DOOR_ORDER.indexOf(d);return i<0?99:i;}
+function sortByTax(sp){ // 门(固定顺序)→目→科→属→拉丁文
+return sp.slice().sort((a,b)=>{
+const sa=infoOf(a),sb=infoOf(b);
+let d=doorIdx(sa['门'])-doorIdx(sb['门']);if(d)return d;
+d=String(sa['目']||'').localeCompare(String(sb['目']||''),'zh');if(d)return d;
+d=String(sa['科']||'').localeCompare(String(sb['科']||''),'zh');if(d)return d;
+d=String(sa['属']||'').localeCompare(String(sb['属']||''),'zh');if(d)return d;
+return String(a).localeCompare(String(b));
+});
+}
 function fieldText(p){
 if(p.method==='shiye') return (p.fields!=null?p.fields:'')+'个';
 if(p.method==='hangge') return '2、5、8行';
 if(p.method==='duijiao') return '30格';
-return '/';
+return '全片';
 }
 function diamText(p){
 if(p.method==='shiye') return p.diam!=null?p.diam:'';
 return '/';
 }
 function setCell(ws,r,c,v,font,fill){const x=ws.getCell(r,c);x.value=v;if(font)x.font=font;if(fill)x.fill=fill;return x;}
-async function buildCountWB(b, withFormula){
+function setCellLat(ws,r,lat){ // 拉丁文：sp.不斜体；固定写第7列
+const x=ws.getCell(r,7);
+const m=lat.match(/^(.*?)(\s+sp\.?)$/i);
+if(m){x.value={richText:[{text:m[1],font:TIMES_I},{text:m[2],font:TIMES}]};}
+else{x.value=lat;x.font=TIMES_I;}
+return x;
+}
+function setCellRT(ws,ref,songText,timesText,fill){
+const x=(typeof ref==='string')?ws.getCell(ref):ws.getCell(ref,1);
+const rt=[{text:songText,font:SONG_B}];if(timesText)rt.push({text:timesText,font:TIMES_B});
+x.value={richText:rt};if(fill)x.fill=fill;return x;}
+function estW(v){ // 估算单元格文本显示宽度（汉字2、英文数字1）
+if(v==null)return 0;
+let s='';
+if(typeof v==='object'){
+if(v.richText)s=v.richText.map(t=>t.text).join('');
+else if(v.formula)s='';
+else if(v.text!=null)s=String(v.text);
+else if(v.result!=null)s=String(v.result);
+}else s=String(v);
+let w=0;for(const ch of s){w+=(ch.charCodeAt(0)>255)?2:1;}
+return w;
+}
+function autoWidth(ws,opts){ // 按内容自动列宽；opts.fixed={列号:宽度} 强制指定
+opts=opts||{};const fixed=opts.fixed||{};
+const spans={}; // 合并区域锚点"行,列" -> 横向跨列数
+(ws.model.merges||[]).forEach(mg=>{
+const mm=String(mg).match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+if(!mm)return;
+let c1=0,c2=0;
+for(const ch of mm[1])c1=c1*26+(ch.charCodeAt(0)-64);
+for(const ch of mm[3])c2=c2*26+(ch.charCodeAt(0)-64);
+spans[mm[2]+','+c1]=c2-c1+1;
+});
+for(let i=1;i<=ws.columnCount;i++){
+const col=ws.getColumn(i);
+if(fixed[i]){col.width=fixed[i];continue;}
+let m=0;
+col.eachCell({includeEmpty:false},cell=>{
+if(cell.master&&cell.master!==cell)return; // 合并占位格跳过
+let t=estW(cell.value);
+const sp=spans[cell.row+','+cell.col];
+if(sp>1)t=Math.ceil(t/sp); // 横向合并的文本均摊到各列
+if(t>m)m=t;
+});
+if(m>0)col.width=Math.max(opts.min||6,Math.min(opts.max||42,m+(opts.pad==null?4:opts.pad)));
+}
+}
+async function buildCountWB(b, withFormula, skipVol){
+skipVol=!!skipVol;
 const wb=new ExcelJS.Workbook();
 const ws=wb.addWorksheet('计数');
 const head=['门','纲','目','科','属','种','拉丁文'];
 const nPts=b.points.length;
 const lastC=7+Math.max(1,nPts);
-ws.mergeCells('A1:F8');
-setCell(ws,1,1,b.name+' 浮游植物细胞计数（cells）',SONG_B).alignment={vertical:'middle',horizontal:'center',wrapText:true};
-[['G1','采样体积(mL)'],['G2','浓缩体积（mL）'],['G3','观察体积(mL)'],['G4','计数方法'],['G5','视野数'],['G6','视野直径（mm）'],['G7','计数范围(mL)']].forEach(([c,t])=>{const x=ws.getCell(c);x.value=t;x.font=SONG_B;x.alignment={vertical:'middle',horizontal:'center'};});
-if(nPts){ws.mergeCells(8,8,8,lastC);setCell(ws,8,8,'点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
-head.forEach((t,i)=>setCell(ws,9,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws,9,8+i,b.points[i].name,TIMES_B,GREEN);
+const LR=skipVol?6:8, HR=skipVol?7:9; // 点位行/表头行
+ws.mergeCells(1,1,LR,6);
+setCellRT(ws,1,b.name+' 浮游植物细胞计数（','cells）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
+(skipVol?[['G1','计数框容积','(mL)'],['G2','计数方法',''],['G3','视野数',''],['G4','视野直径','（mm）'],['G5','观察体积','(mm³)']]:[['G1','采样体积','(mL)'],['G2','浓缩体积','（mL）'],['G3','计数框容积','(mL)'],['G4','计数方法',''],['G5','视野数',''],['G6','视野直径','（mm）'],['G7','观察体积','(mm³)']]).forEach(([c,t,u])=>{setCellRT(ws,c,t,u).alignment={vertical:'middle',horizontal:'center'};});
+if(nPts){ws.mergeCells(LR,8,LR,lastC);setCell(ws,LR,8,'点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
+head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE));
+for(let i=0;i<nPts;i++)setCell(ws,HR,8+i,b.points[i].name,TIMES_B,GREEN);
 b.points.forEach((p,i)=>{
 const c0=colLetter(7+i), c=8+i;
-setCell(ws,1,c,p.sampleVol,TIMES);
-setCell(ws,2,c,p.concVol,TIMES);
-setCell(ws,3,c,p.obsVol,TIMES);
-setCell(ws,4,c,METHOD_TXT[p.method],SONG);
-setCell(ws,5,c,fieldText(p),TIMES);
-setCell(ws,6,c,diamText(p),TIMES);
+let rr=1;
+if(!skipVol){setCell(ws,rr,c,p.sampleVol==null?'':p.sampleVol,TIMES);rr++;setCell(ws,rr,c,p.concVol==null?'':p.concVol,TIMES);rr++;}
+setCell(ws,rr,c,p.obsVol==null?'':p.obsVol,TIMES);rr++;
+setCell(ws,rr,c,METHOD_TXT[p.method],SONG);rr++;
+setCell(ws,rr,c,fieldText(p),TIMES);rr++;
+setCell(ws,rr,c,diamText(p),TIMES);rr++;
 if(withFormula){
-setCell(ws,7,c,{formula:'IF('+c0+'3="","",IF('+c0+'4="全片",'+c0+'3,IF('+c0+'4="视野法",VALUE(SUBSTITUTE('+c0+'5,"个",""))*PI()*POWER('+c0+'6/2,2)/400*'+c0+'3,30*0.001*('+c0+'3/0.1))))'},TIMES);
+const ovRow=skipVol?1:3, mRow=skipVol?2:4;
+setCell(ws,rr,c,{formula:'IF('+c0+ovRow+'="","",IF('+c0+mRow+'="全片",'+c0+ovRow+'*1000,IF('+c0+mRow+'="视野法",VALUE(SUBSTITUTE('+c0+(mRow+1)+',"个",""))*PI()*POWER('+c0+(mRow+2)+'/2,2)/400*'+c0+ovRow+'*1000,30*('+c0+ovRow+'/0.1))))'},TIMES);
 }else{
-const cr=countRange(p);setCell(ws,7,c,cr!=null?+cr.toFixed(6):'',TIMES);
+const cr=countRange(p);setCell(ws,rr,c,cr!=null?+cr.toFixed(4):'',TIMES);
 }
 });
-const sp=allSpeciesOfBatch(b);
-const R0=10, R1=9+sp.length;
+const sp=sortByTax(allSpeciesOfBatch(b));
+const R0=HR+1, R1=HR+sp.length;
 sp.forEach((lat,ri)=>{
 const r=R0+ri, s=infoOf(lat);
 ['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,1+i,s[k],SONG));
-setCell(ws,r,7,lat,TIMES_I);
-b.points.forEach((p,i)=>setCell(ws,r,8+i,p.counts[lat]||0,TIMES));
+setCellLat(ws,r,lat);
+b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,8+i,n>0?n:'',TIMES);cell.alignment={vertical:'middle',horizontal:'center'};}); // 未记录留空但带格式
 });
 const tr=R1+2;
 setCell(ws,tr,7,'总计',SONG);
@@ -560,37 +754,13 @@ b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(ws,tr,8+i,{formula:'SUM(
 const tr2=R1+3;
 setCell(ws,tr2,7,'该区域所有物种总数',SONG);
 b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(ws,tr2,8+i,{formula:'SUM('+L+R0+':'+L+R1+')'},TIMES);});
+autoWidth(ws,{fixed:{7:17.6}}); // G列拉丁文3.40cm
 return {wb, sp, R0, R1, nPts};
 }
 async function buildJiShuWB(b){
-const wb=new ExcelJS.Workbook();
-const ws=wb.addWorksheet('计数');
-const head=['门','纲','目','科','属','种','拉丁文'];
-const nPts=b.points.length;
-const lastC=8+Math.max(1,nPts)-1;
-ws.mergeCells('A1:F3');
-setCell(ws,1,1,b.name+' 浮游植物细胞计数（cells）',SONG_B).alignment={vertical:'middle',horizontal:'center',wrapText:true};
-setCell(ws,1,7,'观察体积(ml)',SONG_B).alignment={vertical:'middle',horizontal:'center'};
-setCell(ws,2,7,'视野数',SONG_B).alignment={vertical:'middle',horizontal:'center'};
-if(nPts){ws.mergeCells(3,8,3,lastC);setCell(ws,3,8,'点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
-head.forEach((t,i)=>setCell(ws,4,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws,4,8+i,b.points[i].name,TIMES_B,GREEN);
-b.points.forEach((p,i)=>{
-setCell(ws,1,8+i,p.obsVol,TIMES);
-setCell(ws,2,8+i,fieldText(p),TIMES);
-});
-const sp=allSpeciesOfBatch(b);
-const R0=5, R1=4+sp.length;
-sp.forEach((lat,ri)=>{
-const r=R0+ri, s=infoOf(lat);
-['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,1+i,s[k],SONG));
-setCell(ws,r,7,lat,TIMES_I);
-b.points.forEach((p,i)=>setCell(ws,r,8+i,p.counts[lat]||0,TIMES));
-});
-const tr=R1+2;
-setCell(ws,tr,7,'总计',SONG);
-b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(ws,tr,8+i,{formula:'SUM('+L+R0+':'+L+R1+')'},TIMES);});
-return wb;centerAll(wb);
+const r=await buildCountWB(b,false,true);
+centerAll(r.wb);
+return r.wb;
 }
 </script><script>
 function buildWordDoc(b){
@@ -601,18 +771,18 @@ const shiye2=p.method==='shiye'?('（视野数：<span style=\"text-decoration:u
 if(i===0)h+="<h1 style=\"text-align:center;font-size:18pt;margin-bottom:10pt\">浮游植物鉴定原始数据记录表</h1>";
 if(i>0)h+="<br clear='all' style='page-break-before:always'>";
 // 6列单表格，120+80+80+180+274+36=770
-h+="<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:12pt'><colgroup><col style='width:120pt'><col style='width:80pt'><col style='width:80pt'><col style='width:180pt'><col style='width:274pt'><col style='width:36pt'></colgroup>";
+h+="<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:12pt'><colgroup><col style='width:125pt'><col style='width:80pt'><col style='width:80pt'><col style='width:175pt'><col style='width:274pt'><col style='width:36pt'></colgroup>";
 // 第1行：6个独立单元格（第6列空着）
-h+="<tr><th style='width:120pt;border:none'>点位名称：</th><td style='width:80pt;border:none' class='num'>"+esc(p.name)+"</td><th style='border:none' rowspan='2'>计数方法：</th><td style='border:none'>"+chk('hangge')+"行格法（<span class='num'>2</span>、<span class='num'>5</span>、<span class='num'>8</span>行）</td><td style='border:none'>"+chk('duijiao')+"对角线法（<span class='num'>30</span>格）</td><td style='border:none'></td></tr>";
+h+="<tr><th style='width:125pt;border:none'>点位名称：</th><td style='width:80pt;border:none' class='num'>"+esc(p.name)+"</td><th style='width:80pt;border:none' rowspan='2'>计数方法：</th><td style='width:175pt;border:none'>"+chk('hangge')+"行格法（<span class='num'>2</span>、<span class='num'>5</span>、<span class='num'>8</span>行）</td><td style='width:274pt;border:none'>"+chk('duijiao')+"对角线法（<span class='num'>30</span>格）</td><td style='width:36pt;border:none'></td></tr>";
 // 第2行：6个独立单元格（第3列被占用，第6列空着）
-h+="<tr><th style='width:120pt;border:none'>观察体积（<span class='num'>mL</span>）：</th><td style='width:80pt;border:none' class='num'>"+(p.obsVol??'')+"</td><td style='border:none'>"+chk('quarpian')+"全片</td><td style='border:none'>"+chk('shiye')+"视野法"+shiye2+"</td><td style='border:none'></td></tr>";
+h+="<tr><th style='width:125pt;border:none'>计数框容积（<span class='num'>mL</span>）：</th><td style='width:80pt;border:none' class='num'>"+(p.obsVol??'')+"</td><td style='width:175pt;border:none'>"+chk('quarpian')+"全片</td><td style='width:274pt;border:none'>"+chk('shiye')+"视野法"+shiye2+"</td><td style='width:36pt;border:none'></td></tr>";
 // 第3行：物种名称(col1+2=200pt)、细胞计数(col3+4+5=534pt)、总计(col6=36pt)
 h+="<tr><th colspan='2'>物种名称</th><th colspan='3'>细胞计数</th><th>总计</th></tr>";
 // 数据行
 Object.entries(p.counts).filter(([l,n])=>n>0).forEach(([lat,n])=>{
 const s=infoOf(lat);
 const st=(p.steps&&p.steps[lat]&&p.steps[lat].length)? p.steps[lat].join('+'):String(n);
-h+="<tr><td colspan='2' style='font-size:9pt;text-align:center;white-space:nowrap'>"+esc(s['种'])+"<br><span class='lat'>"+esc(lat)+"</span></td><td colspan='3' style='font-size:9pt;text-align:left' class='num'>"+esc(st)+"</td><td style='font-size:12pt;text-align:center' class='num nb'><span class='num'>"+n+"</span></td></tr>";
+h+="<tr><td colspan='2' style='font-size:9pt;text-align:center;white-space:nowrap'>"+esc(s['种'])+"<br>"+latHTML(lat)+"</td><td colspan='3' style='font-size:9pt;text-align:left' class='num'>"+esc(st)+"</td><td style='font-size:12pt;text-align:center' class='num nb'><span class='num'>"+n+"</span></td></tr>";
 });
 h+="</table>";
 });
@@ -620,29 +790,30 @@ h+="</div></body></html>";
 return new Blob(['﻿'+h],{type:'application/msword'});
 }
 </script><script>
-function mkHead(ws2,title,b,nPts,lastC){
+function mkHead(ws2,songPart,timesPart,b,nPts,lastC,startC){
+startC=startC||8;
 ws2.mergeCells('A1:G1');
-setCell(ws2,1,1,title,SONG_B).alignment={vertical:'middle',horizontal:'center'};
-if(nPts){ws2.mergeCells(1,8,1,lastC);setCell(ws2,1,8,'点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
+setCellRT(ws2,1,songPart,timesPart).alignment={vertical:'middle',horizontal:'center'};
+if(nPts){ws2.mergeCells(1,startC,1,lastC);const px=ws2.getCell(1,startC);px.value='点位';px.font=SONG_B;px.alignment={horizontal:'center',vertical:'middle'};}
 const head=['门','纲','目','科','属','种','拉丁文'];
 head.forEach((t,i)=>setCell(ws2,2,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws2,2,8+i,b.points[i].name,TIMES_B,GREEN);
+for(let i=0;i<nPts;i++)setCell(ws2,2,startC+i,b.points[i].name,TIMES_B,GREEN);
 }
 async function buildFullWB(b){
 const {wb, sp, R0, R1, nPts}=await buildCountWB(b, true);
 const cc="'计数'!";
-const doors=['蓝藻门','隐藻门','甲藻门','金藻门','黄藻门','硅藻门','裸藻门','绿藻门'];
+const doors=DOOR_ORDER;
 const lastC=7+Math.max(1,nPts);
 const DR0=3, DR1=2+sp.length;
 const wd=wb.addWorksheet('密度');
-mkHead(wd,b.name+' 浮游植物细胞密度（10⁴cells/L）',b,nPts,lastC);
+mkHead(wd,b.name+' 浮游植物细胞密度（','cells/L）',b,nPts,lastC);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 ['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wd,r,1+i,s[k],SONG));
-setCell(wd,r,7,lat,TIMES_I);
+setCellLat(wd,r,lat);
 b.points.forEach((p,i)=>{
 const c0=colLetter(7+i);
-setCell(wd,r,8+i,{formula:`IF(OR('计数'!${c0}7="",'计数'!${c0}$1=""),"",ROUND('计数'!${c0}${R0+ri}*'计数'!${c0}$2/'计数'!${c0}$7/('计数'!${c0}$1/1000)/10000,4))`},TIMES);
+setCell(wd,r,8+i,{formula:`IF(OR('计数'!${c0}${R0+ri}="",'计数'!${c0}7="",'计数'!${c0}$1=""),"",ROUND('计数'!${c0}${R0+ri}*'计数'!${c0}$2*1000000/'计数'!${c0}$7/'计数'!${c0}$1,2))`},TIMES);
 });
 });
 doors.forEach((d,di)=>{
@@ -654,40 +825,44 @@ setCell(wd,r,8+i,{formula:'SUMIF('+cc+'$A$'+R0+':$A$'+R1+',"'+d+'",'+L+DR0+':'+L
 });
 });
 const wbio=wb.addWorksheet('生物量');
-mkHead(wbio,b.name+' 浮游植物生物量（mg/L）',b,nPts,lastC);
-const VCOL=34;
-setCell(wbio,2,VCOL,'体积(μm³)',SONG_B,BLUE);
+const VCOL=8;
+const lastC2=8+Math.max(1,nPts);
+mkHead(wbio,b.name+' 浮游植物生物量（','mg/L）',b,nPts,lastC2,9);
+setCell(wbio,2,VCOL,{richText:[{text:'体积',font:SONG_B},{text:'(μm³)',font:TIMES_B}]},null,BLUE);
 const BR1=2+sp.length;
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 ['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wbio,r,1+i,s[k],SONG));
-setCell(wbio,r,7,lat,TIMES_I);
+setCellLat(wbio,r,lat);
 const v=getBatch().volumes[lat];
 setCell(wbio,r,VCOL,v!=null?v:'',TIMES);
 b.points.forEach((p,i)=>{
 const L=colLetter(7+i);
-setCell(wbio,r,8+i,{formula:`IF(OR('密度'!${L}${DR0+ri}="",\$AH${r}=""),"",ROUND('密度'!${L}${DR0+ri}*10000*\$AH${r}*1E-9,6))`},TIMES);
+const bc=setCell(wbio,r,9+i,{formula:`IF(OR('密度'!${L}${DR0+ri}="",$H${r}=""),"",'密度'!${L}${DR0+ri}*$H${r}*1E-9)`},TIMES);bc.numFmt='0.000000000000';
 });
 });
 doors.forEach((d,di)=>{
 const r=BR1+2+di;
-setCell(wbio,r,7,d+'生物量',SONG);
+setCell(wbio,r,8,d+'生物量',SONG);
 b.points.forEach((p,i)=>{
-const L=colLetter(7+i);
-setCell(wbio,r,8+i,{formula:'SUMIF('+cc+'$A$'+R0+':$A$'+R1+',"'+d+'",'+L+DR0+':'+L+BR1+')'},TIMES);
+const L=colLetter(8+i);
+setCell(wbio,r,9+i,{formula:'SUMIF('+cc+'$A$'+R0+':$A$'+R1+',"'+d+'",'+L+DR0+':'+L+BR1+')'},TIMES);
 });
 });
 const wra=wb.addWorksheet('相对丰度(%)');
-mkHead(wra,b.name+' 浮游植物相对丰度（%）',b,nPts,lastC);
+mkHead(wra,b.name+' 浮游植物相对丰度（','%）',b,nPts,lastC);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 ['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wra,r,1+i,s[k],SONG));
-setCell(wra,r,7,lat,TIMES_I);
+setCellLat(wra,r,lat);
 b.points.forEach((p,i)=>{
 const c0=colLetter(7+i);
-setCell(wra,r,8+i,{formula:'IF(SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')=0,"",'+cc+c0+(R0+ri)+'/SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')*100)'},TIMES);
+setCell(wra,r,8+i,{formula:'IF(OR('+cc+c0+(R0+ri)+'="",SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')=0),"",'+cc+c0+(R0+ri)+'/SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')*100)'},TIMES);
 });
 });
+autoWidth(wd,{fixed:{7:17.6}});
+autoWidth(wbio,{fixed:{7:17.6}});
+autoWidth(wra,{fixed:{7:17.6}});
 return {wb, sp, R0, R1, nPts};
 }
 </script><script>
@@ -716,6 +891,8 @@ setCell(wdv,r,5,{formula:'IF(B'+r+'<2,"",D'+r+'/LOG(B'+r+',2))'},TIMES);
 setCell(wdv,r,6,{formula:'IF(B'+r+'<2,"",(B'+r+'-1)/LN(C'+r+'))'},TIMES);
 setCell(wdv,r,7,{formula:'IF(C'+r+'=0,"",1-SUMPRODUCT(POWER('+rng+'/C'+r+',2)))'},TIMES);
 });
+autoWidth(wd2,{min:8});
+autoWidth(wdv,{fixed:{4:23,5:23,6:23,7:23}}); // DEFG列 4.40cm
 return wb;
 }
 function centerAll(wb){wb.eachSheet(ws=>{ws.eachRow({includeEmpty:false},row=>{row.eachCell({includeEmpty:false},cell=>{cell.alignment={vertical:'middle',horizontal:'center'};});});});}
@@ -725,7 +902,7 @@ function openVolModal(mode,miss){
 PENDING=mode;
 const b=getBatch();
 document.getElementById('volModalList').innerHTML='<div class="card">'+miss.map(lat=>
-`<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat"><i>${esc(lat)}</i></span></div>
+`<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span></div>
 <input type="number" min="0" style="width:120px" placeholder="μm³" value="${b.volumes[lat]||''}" onchange="getBatch().volumes['${esc(lat)}']=parseFloat(this.value)||null;saveDB()">
 </div>`).join('')+'</div>';
 document.getElementById('volModal').classList.add('on');
