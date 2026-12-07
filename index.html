@@ -48,6 +48,7 @@ label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .modal h3{font-size:17px;margin-bottom:6px;}
 .warn{background:#fdf3e7;border:1px solid #f0c78a;color:#9a5b00;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;display:none;}
 .warn.on{display:block;}
+#hintToast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#1a3a52;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;z-index:20000;max-width:86%;box-shadow:0 4px 16px rgba(0,0,0,.25);display:none;line-height:1.5}
 table.res{width:100%;border-collapse:collapse;font-size:12px;}
 table.res th,table.res td{border:1px solid #e0e6ea;padding:6px 4px;text-align:center;white-space:nowrap;}
 table.res th{background:#eef4f8;position:sticky;top:0;}
@@ -87,6 +88,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <base target="_blank">
 </head>
 <body>
+<div id="hintToast"></div>
 <div id="pwdOverlay" class="pwd-overlay">
 <div class="pwd-box">
 <h3>水生生物鉴定助手</h3>
@@ -172,7 +174,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 </select>
 <div id="wrapFields" style="display:none">
 <label>视野数（个）</label><input id="fFields" type="number" placeholder="如 20">
-<label>视野直径（mm）<span class="hint-icon" onclick="alert('视野直径计算方法：显微镜目镜FN÷物镜倍数')">?</span></label><input id="fDiam" type="number" step="0.01" placeholder="如 0.50">
+<label>视野直径（mm）<span class="hint-icon" onclick="hintMsg('视野直径计算方法：显微镜目镜视场数(FN) ÷ 物镜倍数')">?</span></label><input id="fDiam" type="number" step="0.01" placeholder="如 0.50">
 </div>
 </div>
 <div id="pmZoo" style="display:none">
@@ -214,11 +216,11 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div class="modal">
 <h3>添加名录外物种</h3>
 <div class="muted" style="margin-bottom:4px">带 * 为必填，其余可留空<br>仅本次计数有效，不会写入物种名录</div>
-<label>拉丁文 *</label><input id="cLat" placeholder="如 Microcystis sp.">
-<label>种（中文名）*</label><input id="cCn" placeholder="如 微囊藻">
+<label id="lblLat">拉丁文 *</label><input id="cLat" placeholder="如 Microcystis sp.">
+<label id="lblCn">种（中文名）*</label><input id="cCn" placeholder="如 微囊藻">
 <div id="cCatWrap" style="display:none"><label>类别 *（五大类之一）</label><input id="cCat" list="catList" placeholder="如 轮虫">
 <datalist id="catList"></datalist></div>
-<label>门 *</label><input id="cDoor" list="doorList" placeholder="如 蓝藻门">
+<label id="lblDoor">门 *</label><input id="cDoor" list="doorList" placeholder="如 蓝藻门">
 <datalist id="doorList"></datalist>
 <label>纲</label><input id="cGang" placeholder="可留空">
 <label>目</label><input id="cMu" placeholder="可留空">
@@ -291,7 +293,7 @@ function updateSpInfo(){
 var el=document.getElementById('spInfo');if(!el)return;
 el.innerHTML=Object.keys(LISTS).map(k=>{
 const n=LISTS[k].sp.filter(s=>!CUSTOM_LAT.has(normLat(s['拉丁文']))).length;
-return '<div>'+LISTS[k].label+'共 '+(n?n+' 个物种':'未上传')+'</div>';
+return '<div>'+LISTS[k].label+'共 '+(n?n+' 个物种':'未上传')+(k==='phyto'?'<span style="font-size:11px;color:#8a97a3">（着生藻类共用此名录）</span>':'')+'</div>';
 }).join('');
 }
 function exportSpeciesJson(){
@@ -437,8 +439,12 @@ document.getElementById('cDoor').placeholder=LIST_KEY==='zoo'?'如 节肢动物�
 document.getElementById('cLat').placeholder=LIST_KEY==='zoo'?'如 Brachionus sp.':'如 Microcystis sp.';
 document.getElementById('cCn').placeholder=LIST_KEY==='zoo'?'如 臂尾轮虫':'如 微囊藻';
 const isZoo=LIST_KEY==='zoo';
-document.getElementById('cCatWrap').style.display=isZoo?'block':'none';
+const ding=isDing();
+document.getElementById('cCatWrap').style.display=(isZoo&&!ding)?'block':'none';
 if(isZoo)document.getElementById('catList').innerHTML=(CAT_OPTS.zoo||[]).map(d=>'<option>'+d+'</option>').join('');
+document.getElementById('lblLat').textContent=ding?'拉丁文（选填，留空则用中文名代替）':'拉丁文 *';
+document.getElementById('lblCn').textContent=ding?'种（中文名，必填）':'种（中文名）*';
+document.getElementById('lblDoor').textContent=(ding||isZoo)?'门（选填）':'门 *';
 document.getElementById('addSpModal').classList.add('on');
 }
 function closeAddSpModal(){
@@ -454,7 +460,7 @@ if(!lat)lat=cn; // 拉丁文留空则以中文名作为唯一键
 }else{
 if(!lat){alert('拉丁文必填');return;}
 if(!cn){alert('种（中文名）必填');return;}
-if(!door){alert('门必填（用于各门密度统计）');return;}
+if(!door&&LIST_KEY!=='zoo'){alert('门必填（用于各门密度统计）');return;} // 浮游动物：门选填
 }
 if(SPECIES.some(x=>normLat(x['拉丁文'])===normLat(lat))){alert('该名称已在名录中，请直接搜索添加');return;}
 const s={'门':door,'纲':v('cGang'),'目':v('cMu'),'科':v('cKe'),'属':v('cShu'),'种':cn,'拉丁文':lat};
@@ -601,6 +607,7 @@ if(!el.contains(e.target.closest('.swipe-del')))closeAll();
 },true);
 })();
 
+function hintMsg(t){const el=document.getElementById('hintToast');if(!el)return;el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},2600);}
 function checkPwd(){
 var input=document.getElementById('pwdInput').value.trim();
 var ok=(input==='lpy2309');
@@ -1128,8 +1135,8 @@ const ws=wb.addWorksheet('计数');
 const head=['类别','门','纲','目','科','属','种','拉丁文'];
 const nPts=b.points.length;
 const lastC=9+Math.max(1,nPts);
-const LR=skipVol?2:4, PR=LR+1, HR=LR+1;
-ws.mergeCells(1,1,LR,7); // 标题 A1:G(LR)
+const LR=skipVol?1:4, PR=LR, HR=skipVol?2:LR+1;
+ws.mergeCells(1,1,LR,skipVol?8:7); // 纯计数：A1:H1 标题；完整鉴定：A1:G4 标题
 setCellRT(ws,1,b.name+' 浮游动物计数（','ind.）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
 if(!skipVol){
 [['H1','采样量','(L)'],['H2','浓缩样体积','(mL)'],['H3','计数体积','(mL)']].forEach(([c,t,u])=>{setCellRT(ws,c,t,u).alignment={vertical:'middle',horizontal:'center'};});
@@ -1139,9 +1146,9 @@ setCell(ws,1,c,p.sampleVol==null?'':p.sampleVol,TIMES);
 setCell(ws,2,c,p.concVol==null?'':p.concVol,TIMES);
 setCell(ws,3,c,p.obsVol==null?'':p.obsVol,TIMES);
 });
-}
 if(nPts){ws.mergeCells(PR,9,PR,lastC);setCell(ws,PR,9,'采样点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
-head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE)); // A5:H5 类别门纲目科属种拉丁文
+}
+head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE)); // A2:H2 / A5:H5 类别门纲目科属种拉丁文
 for(let i=0;i<nPts;i++)setCell(ws,HR,9+i,b.points[i].name,TIMES_B,GREEN);
 const sp=sortByTax(allSpeciesOfBatch(b),zooDoors(b,allSpeciesOfBatch(b)));
 const R0=HR+1, R1=HR+sp.length;
@@ -1163,9 +1170,9 @@ const {wb, sp, R0, R1, nPts}=await buildZooCountWB(b, true);
 const cc="'计数'!";
 const doors=zooDoors(b,sp); // 按五大类汇总
 const lastC=9+Math.max(1,nPts);
-const DR0=2, DR1=1+sp.length;
+const DR0=3, DR1=2+sp.length;
 const wd=wb.addWorksheet('密度');
-mkZooHead(wd,b,nPts,lastC,9);
+mkZooHead(wd,b.name+' 浮游动物密度（','ind./L）',b,nPts,lastC,9);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 setCell(wd,r,1,s['类别']||s['门']||'',SONG);
@@ -1187,9 +1194,9 @@ setCell(wd,r,9+i,{formula:'SUMIF($A$'+DR0+':$A$'+DR1+',"'+d+'",'+L+DR0+':'+L+DR1
 const wbio=wb.addWorksheet('生物量');
 const WCOL=9;
 const lastC2=10+Math.max(1,nPts);
-mkZooHead(wbio,b,nPts,lastC2,10);
-setCell(wbio,1,WCOL,{richText:[{text:'个体重',font:SONG_B},{text:'(mg/个)',font:TIMES_B}]},null,BLUE);
-const BR1=1+sp.length;
+mkZooHead(wbio,b.name+' 浮游动物生物量（','mg/L）',b,nPts,lastC2,10,9);
+setCell(wbio,2,WCOL,{richText:[{text:'个体重',font:SONG_B},{text:'(mg/个)',font:TIMES_B}]},null,BLUE);
+const BR1=2+sp.length;
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 setCell(wbio,r,1,s['类别']||s['门']||'',SONG);
@@ -1211,7 +1218,7 @@ setCell(wbio,r,10+i,{formula:'SUMIF($A$'+DR0+':$A$'+DR1+',"'+d+'",'+L+DR0+':'+L+
 });
 });
 const wra=wb.addWorksheet('相对丰度(%)');
-mkZooHead(wra,b,nPts,lastC,9);
+mkZooHead(wra,b.name+' 浮游动物相对丰度（','%）',b,nPts,lastC,9);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
 setCell(wra,r,1,s['类别']||s['门']||'',SONG);
@@ -1225,10 +1232,13 @@ setCell(wra,r,9+i,{formula:'IF(OR('+cc+c0+(R0+ri)+'="",SUM('+cc+c0+'$'+R0+':$'+c
 autoWidth(wd);autoWidth(wbio);autoWidth(wra); // 种、拉丁文列宽按内容自动调整
 return {wb, sp, R0, R1, nPts};
 }
-function mkZooHead(ws2,b,nPts,lastC,startC){ // 浮游动物各表：第一行 A1:H1 表头
-startC=startC||9;
-['类别','门','纲','目','科','属','种','拉丁文'].forEach((t,i)=>setCell(ws2,1,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws2,1,startC+i,b.points[i].name,TIMES_B,GREEN);
+function mkZooHead(ws2,songPart,timesPart,b,nPts,lastC,startC,mergeEnd){ // 第一行合并标题+采样点位，第二行 A2:H2 表头
+startC=startC||9;mergeEnd=mergeEnd||8;
+ws2.mergeCells(1,1,1,mergeEnd);
+setCellRT(ws2,1,songPart,timesPart).alignment={vertical:'middle',horizontal:'center'};
+if(nPts){ws2.mergeCells(1,startC,1,lastC);const px=ws2.getCell(1,startC);px.value='采样点位';px.font=SONG_B;px.alignment={horizontal:'center',vertical:'middle'};}
+['类别','门','纲','目','科','属','种','拉丁文'].forEach((t,i)=>setCell(ws2,2,1+i,t,SONG_B,BLUE));
+for(let i=0;i<nPts;i++)setCell(ws2,2,startC+i,b.points[i].name,TIMES_B,GREEN);
 }
 </script><script>
 function buildZooWordDoc(b){
