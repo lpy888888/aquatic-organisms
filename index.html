@@ -341,7 +341,7 @@ function show(v){
 VIEWS.forEach(x=>document.getElementById(x).classList.toggle('on',x===v));
 document.getElementById('btnBack').style.display = (v==='vBatches')?'none':'inline-block';
 document.getElementById('hdrTitle').textContent =
-{vBatches:'水生生物鉴定助手',vCount:'计数录入',vVolume:'补录体积',vExport:'结果与下载'}[v];
+{vBatches:'水生生物鉴定助手',vCount:(isDing()?'种类录入':'计数录入'),vVolume:'补录体积',vExport:'结果与下载'}[v];
 if(v==='vBatches')document.getElementById('hdrBatch').textContent='';
 document.querySelector('header').classList.toggle('ctr',v==='vBatches');
 }
@@ -434,6 +434,8 @@ function addCustom(){
 const opts=(DOOR_OPTS[LIST_KEY]||[]);
 document.getElementById('doorList').innerHTML=opts.map(d=>'<option>'+d+'</option>').join('');
 document.getElementById('cDoor').placeholder=LIST_KEY==='zoo'?'如 节肢动物门':'如 蓝藻门';
+document.getElementById('cLat').placeholder=LIST_KEY==='zoo'?'如 Brachionus sp.':'如 Microcystis sp.';
+document.getElementById('cCn').placeholder=LIST_KEY==='zoo'?'如 臂尾轮虫':'如 微囊藻';
 const isZoo=LIST_KEY==='zoo';
 document.getElementById('cCatWrap').style.display=isZoo?'block':'none';
 if(isZoo)document.getElementById('catList').innerHTML=(CAT_OPTS.zoo||[]).map(d=>'<option>'+d+'</option>').join('');
@@ -444,22 +446,30 @@ document.getElementById('addSpModal').classList.remove('on');
 }
 function saveCustomSp(){
 const v=id=>document.getElementById(id).value.trim();
-const lat=v('cLat'),cn=v('cCn'),door=v('cDoor');
+let lat=v('cLat');const cn=v('cCn'),door=v('cDoor');
+const ding=isDing();
+if(ding){ // 定性：只有名称必填
+if(!cn){alert('名称必填');return;}
+if(!lat)lat=cn; // 拉丁文留空则以中文名作为唯一键
+}else{
 if(!lat){alert('拉丁文必填');return;}
-if(SPECIES.some(x=>normLat(x['拉丁文'])===normLat(lat))){alert('该拉丁文已在名录中，请直接搜索添加');return;}
 if(!cn){alert('种（中文名）必填');return;}
 if(!door){alert('门必填（用于各门密度统计）');return;}
+}
+if(SPECIES.some(x=>normLat(x['拉丁文'])===normLat(lat))){alert('该名称已在名录中，请直接搜索添加');return;}
 const s={'门':door,'纲':v('cGang'),'目':v('cMu'),'科':v('cKe'),'属':v('cShu'),'种':cn,'拉丁文':lat};
-if(LIST_KEY==='zoo'){
+if(LIST_KEY==='zoo'&&!ding){
 const cat=v('cCat');
 if(!cat){alert('浮游动物必须填写类别（五大类之一），用于类别密度/生物量汇总');return;}
 s['类别']=cat;
+}else if(LIST_KEY==='zoo'&&v('cCat')){
+s['类别']=v('cCat'); // 浮游动物定性：类别选填，不填则归入"其他"汇总
 }
 SPECIES.push(s);rebuildIndex(); // 仅加入本次会话，不写名录
 CUSTOM_LAT.add(normLat(lat));
-['cLat','cCn','cDoor','cGang','cMu','cKe','cShu'].forEach(id=>document.getElementById(id).value='');
+['cLat','cCn','cDoor','cGang','cMu','cKe','cShu','cCat'].forEach(id=>document.getElementById(id).value='');
 document.getElementById('addSpModal').classList.remove('on');
-if(!(lat in cur.counts)){if(isDing()){cur.counts[lat]=1;cur.steps[lat]=[1];}else{cur.counts[lat]=0;cur.steps[lat]=[];}cur.dirty=true;}
+if(!(lat in cur.counts)){if(ding){cur.counts[lat]=1;cur.steps[lat]=[1];}else{cur.counts[lat]=0;cur.steps[lat]=[];}cur.dirty=true;}
 renderCount();
 }
 function renderPointChips(){
@@ -537,7 +547,7 @@ const steps=cur.steps[lat]||[];
 const total=steps.reduce((a,b)=>a+b,0);
 const proc=ding?'已记录':(steps.length? steps.join('+')+' = <b>'+total+'</b>' : '未计数');
 const ri=Object.keys(cur.counts).indexOf(lat);
-const ctrl=ding?'<div style="flex-shrink:0;font-size:22px;line-height:30px;color:var(--ok);font-weight:700">＋</div>':`<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
+const ctrl=ding?'':`<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
 <input id="in_${ri}" type="number" inputmode="numeric" min="1" style="width:46px;height:30px;padding:2px 1px;text-align:center;font-size:12px;flex-shrink:0" placeholder="数量">
 <button class="cnt-btn" style="width:34px;height:30px;font-size:12px;border-radius:8px" onclick="addStepSmart('${esc(lat)}',${ri})">加</button>
 <button class="cnt-btn" style="width:30px;height:30px;font-size:12px;border-radius:8px" onclick="undoStep('${esc(lat)}')">↩</button>
@@ -613,7 +623,7 @@ const ding=isDing();
 document.getElementById('pmPhyto').style.display=(!zoo&&!zz&&!ding)?'block':'none';
 document.getElementById('pmZoo').style.display=zoo?'block':'none';
 document.getElementById('pmZz').style.display=zz?'block':'none';
-document.getElementById('savePointTitle').textContent=ding?'保存采样点位':(zoo?'保存采样点位（浮游动物定量：N = n/V1 × V2/V3）':(zz?'保存采样点位（着生藻类定量：N = n×V1/(V2×S)）':'保存采样点位'));
+document.getElementById('savePointTitle').textContent=ding?'保存采样点位':(zz?'保存采样点位（着生藻类定量：N = n×V1/(V2×S)）':'保存采样点位');
 document.getElementById('modal').classList.add('on');
 checkMissing();
 }
@@ -716,7 +726,24 @@ renderCount();
 if(volLats.length&&!ding) openSaveVolModal(volLats);
 else alert('采样点位 '+p.name+' 已保存，可开始下一罐');
 }
+const ZOO_LEN_EQ={'溞属':[0.075,2.8501],'裸腹溞属':[0.083,2.3814],'秀体溞属':[0.042,1.7300],'薄皮溞属':[0.0189,2.3660],'象鼻溞属':[0.1845,2.6723]};
+function zooKind(lat){ // 浮游动物体重录入方式：vol体积→体重 / len体长→回归 / fixed固定 / manual手填
+const s=infoOf(lat);const cat=s['类别']||'';
+if(cat==='轮虫')return {kind:'vol',label:'体积',unit:'μm³'};
+if(cat==='桡足类'){
+if(((s['种']||'')+' '+lat).toLowerCase().indexOf('无节幼体')>=0||/naupli/i.test(lat))return {kind:'fixed',w:0.003};
+return {kind:'len',label:'体长',unit:'mm',a:0.0285,b:2.9509};
+}
+if(cat==='枝角类'&&ZOO_LEN_EQ[s['属']]){const e=ZOO_LEN_EQ[s['属']];return {kind:'len',label:'体长',unit:'mm',a:e[0],b:e[1]};}
+return {kind:'vol',label:'体积',unit:'μm³'}; // 原生动物、浮游幼虫、无回归方程的枝角类等一律按体积换算
+}
+function zooWeightFrom(k,raw){
+if(k.kind==='vol')return +(raw*1e-9).toFixed(12);
+if(k.kind==='len')return +(k.a*Math.pow(raw,k.b)).toFixed(6);
+return raw;
+}
 let SAVE_VOL_LATS=[];
+let SAVE_VOL_KINDS=[];
 function bioKey(){return curCat().id==='zoo_q'?'weights':'volumes';}
 function bioUnit(){return curCat().id==='zoo_q'?'mg/个':'μm³';}
 function bioWord(){return curCat().id==='zoo_q'?'个体重':'体积';}
@@ -724,31 +751,37 @@ function openSaveVolModal(lats){
 const b=getBatch();
 SAVE_VOL_LATS=lats||Object.entries(cur.counts).filter(([l,n])=>n>0).map(([l])=>l);
 if(!SAVE_VOL_LATS.length)return;
+const zoo=curCat().id==='zoo_q';
+SAVE_VOL_KINDS=SAVE_VOL_LATS.map(lat=>zoo?zooKind(lat):{kind:'manual'});
 const store=b[bioKey()];
-document.getElementById('saveVolList').innerHTML='<div class="card">'+SAVE_VOL_LATS.map((lat,idx)=>{
-const s=infoOf(lat);const v=store[lat];
+document.getElementById('saveVolList').innerHTML='<div class="muted" style="margin-bottom:8px">'+(zoo?'轮虫、原生动物、浮游幼虫及无回归方程的枝角类填体积(μm³)；溞属/裸腹溞属/秀体溞属/薄皮溞属/象鼻溞属及桡足类填体长(mm)自动算体重；无节幼体自动 0.003 mg/个':'已填过的可留空保持不变，重新填写取平均值')+'</div><div class="card">'+SAVE_VOL_LATS.map((lat,idx)=>{
+const s=infoOf(lat);const v=store[lat];const k=SAVE_VOL_KINDS[idx];
 const filled=v!=null&&v>0;
-return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span></div>
-<input id="sv_${idx}" type="number" min="0" style="width:120px" placeholder="${filled?'已填'+v+'，可改':'必填'}" value="${filled?v:''}"></div>`;
+const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
+`<input id="sv_${idx}" type="number" min="0" style="width:120px" placeholder="${filled?'已填'+v+'，可改':'必填：'+k.label+'('+k.unit+')'}" value="${filled?v:''}">`;
+return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
 }).join('')+'</div>';
-document.querySelector('#saveVolModal h3').textContent='录入本罐物种'+bioWord();
+document.querySelector('#saveVolModal h3').textContent='录入本罐物种体重';
 document.getElementById('saveVolModal').classList.add('on');
 }
 function confirmSaveVol(){
 const b=getBatch();const miss=[];
 const store=b[bioKey()];
 SAVE_VOL_LATS.forEach((lat,idx)=>{
+const k=SAVE_VOL_KINDS[idx]||{kind:'manual'};
+if(k.kind==='fixed'){if(!(store[lat]>0))store[lat]=k.w;return;}
 const raw=document.getElementById('sv_'+idx).value.trim();
 const old=store[lat];
 if(raw===''){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
 const nv=parseFloat(raw);
 if(!(nv>0)){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
-if(old!=null&&old>0){store[lat]=+((old+nv)/2).toFixed(6);}else{store[lat]=nv;}
+const w=zooWeightFrom(k,nv);
+if(old!=null&&old>0){store[lat]=+((old+w)/2).toFixed(6);}else{store[lat]=w;}
 });
-if(miss.length){alert('以下物种必须填写'+bioWord()+'：\n'+miss.join('、'));return;}
+if(miss.length){alert('以下物种必须填写：\n'+miss.join('、'));return;}
 saveDB();
 document.getElementById('saveVolModal').classList.remove('on');
-alert(bioWord()+'已保存，可开始下一罐');
+alert('体重已保存，可开始下一罐');
 }
 const METHOD_TXT={hangge:'行格法',duijiao:'对角线法',shiye:'视野法',quarpian:'全片'};
 const FRAME_AREA=400; // 20mm×20mm
@@ -877,8 +910,9 @@ if(p.method==='shiye') return p.diam!=null?p.diam:'';
 return '/';
 }
 function setCell(ws,r,c,v,font,fill){const x=ws.getCell(r,c);x.value=v;if(font)x.font=font;if(fill)x.fill=fill;return x;}
-function setCellLat(ws,r,lat){ // 拉丁文：sp.不斜体；固定写第7列
-const x=ws.getCell(r,7);
+function setCellLat(ws,r,lat,col){ // 拉丁文：sp.不斜体；默认第7列，浮游动物表传8
+col=col||7;
+const x=ws.getCell(r,col);
 const m=lat.match(/^(.*?)(\s+sp\.?)$/i);
 if(m){x.value={richText:[{text:m[1],font:TIMES_I},{text:m[2],font:TIMES}]};}
 else{x.value=lat;x.font=TIMES_I;}
@@ -1091,104 +1125,110 @@ async function buildZooCountWB(b,withFormula,skipVol){
 skipVol=!!skipVol;
 const wb=new ExcelJS.Workbook();
 const ws=wb.addWorksheet('计数');
-const head=['类别','纲','目','科','属','种','拉丁文'];
+const head=['类别','门','纲','目','科','属','种','拉丁文'];
 const nPts=b.points.length;
-const lastC=7+Math.max(1,nPts);
-const LR=skipVol?2:3, PR=LR+1, HR=LR+2;
-ws.mergeCells(1,1,LR,6);
+const lastC=9+Math.max(1,nPts);
+const LR=skipVol?2:4, PR=LR+1, HR=LR+1;
+ws.mergeCells(1,1,LR,7); // 标题 A1:G(LR)
 setCellRT(ws,1,b.name+' 浮游动物计数（','ind.）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
 if(!skipVol){
-[['G1','采样量','(L)'],['G2','浓缩体积','(mL)'],['G3','计数体积','(mL)']].forEach(([c,t,u])=>{setCellRT(ws,c,t,u).alignment={vertical:'middle',horizontal:'center'};});
+[['H1','采样量','(L)'],['H2','浓缩样体积','(mL)'],['H3','计数体积','(mL)']].forEach(([c,t,u])=>{setCellRT(ws,c,t,u).alignment={vertical:'middle',horizontal:'center'};});
 b.points.forEach((p,i)=>{
-const c=8+i;
+const c=9+i;
 setCell(ws,1,c,p.sampleVol==null?'':p.sampleVol,TIMES);
 setCell(ws,2,c,p.concVol==null?'':p.concVol,TIMES);
 setCell(ws,3,c,p.obsVol==null?'':p.obsVol,TIMES);
 });
 }
-if(nPts){ws.mergeCells(PR,8,PR,lastC);setCell(ws,PR,8,'采样点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
-head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws,HR,8+i,b.points[i].name,TIMES_B,GREEN);
+if(nPts){ws.mergeCells(PR,9,PR,lastC);setCell(ws,PR,9,'采样点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
+head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE)); // A5:H5 类别门纲目科属种拉丁文
+for(let i=0;i<nPts;i++)setCell(ws,HR,9+i,b.points[i].name,TIMES_B,GREEN);
 const sp=sortByTax(allSpeciesOfBatch(b),zooDoors(b,allSpeciesOfBatch(b)));
 const R0=HR+1, R1=HR+sp.length;
 sp.forEach((lat,ri)=>{
 const r=R0+ri, s=infoOf(lat);
 setCell(ws,r,1,s['类别']||s['门']||'',SONG);
-['纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,2+i,s[k],SONG));
-setCellLat(ws,r,lat);
-b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,8+i,n>0?n:'',TIMES);cell.alignment={vertical:'middle',horizontal:'center'};});
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,2+i,s[k],SONG));
+setCellLat(ws,r,lat,8);
+b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,9+i,n>0?n:'',TIMES);cell.alignment={vertical:'middle',horizontal:'center'};});
 });
 const tr=R1+2;
-setCell(ws,tr,7,'总计',SONG);
-b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(ws,tr,8+i,{formula:'SUM('+L+R0+':'+L+R1+')'},TIMES);});
-autoWidth(ws,{fixed:{7:17.6}});
+setCell(ws,tr,8,'总计',SONG);
+b.points.forEach((p,i)=>{const L=colLetter(8+i);setCell(ws,tr,9+i,{formula:'SUM('+L+R0+':'+L+R1+')'},TIMES);});
+autoWidth(ws); // 种、拉丁文列宽按内容自动调整
 return {wb, sp, R0, R1, nPts};
 }
 async function buildZooFullWB(b){
 const {wb, sp, R0, R1, nPts}=await buildZooCountWB(b, true);
 const cc="'计数'!";
-const doors=zooDoors(b,sp);
-const lastC=7+Math.max(1,nPts);
-const DR0=3, DR1=2+sp.length;
+const doors=zooDoors(b,sp); // 按五大类汇总
+const lastC=9+Math.max(1,nPts);
+const DR0=2, DR1=1+sp.length;
 const wd=wb.addWorksheet('密度');
-mkHead(wd,b.name+' 浮游动物密度（','ind./L）',b,nPts,lastC,8,['类别','纲','目','科','属','种','拉丁文']);
+mkZooHead(wd,b,nPts,lastC,9);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
-setCell(wd,r,1,s['类别']||s['门']||'',SONG);['纲','目','科','属','种'].forEach((k,i)=>setCell(wd,r,2+i,s[k],SONG));
-setCellLat(wd,r,lat);
+setCell(wd,r,1,s['类别']||s['门']||'',SONG);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wd,r,2+i,s[k],SONG));
+setCellLat(wd,r,lat,8);
 b.points.forEach((p,i)=>{
-const c0=colLetter(7+i);
-setCell(wd,r,8+i,{formula:`IF(OR('计数'!${c0}${R0+ri}="",'计数'!${c0}3="",'计数'!${c0}2="",'计数'!${c0}1=""),"",ROUND('计数'!${c0}${R0+ri}*'计数'!${c0}2/('计数'!${c0}1*'计数'!${c0}3),2))`},TIMES);
+const c0=colLetter(8+i);
+setCell(wd,r,9+i,{formula:`IF(OR('计数'!${c0}${R0+ri}="",'计数'!${c0}3="",'计数'!${c0}2="",'计数'!${c0}1=""),"",ROUND('计数'!${c0}${R0+ri}*'计数'!${c0}2/('计数'!${c0}1*'计数'!${c0}3),2))`},TIMES);
 });
 });
 doors.forEach((d,di)=>{
 const r=DR1+2+di;
-setCell(wd,r,7,d+'密度',SONG);
+setCell(wd,r,8,d+'密度',SONG);
 b.points.forEach((p,i)=>{
-const L=colLetter(7+i);
-setCell(wd,r,8+i,{formula:'SUMIF('+cc+'$A$'+R0+':$A$'+R1+',"'+d+'",'+L+DR0+':'+L+DR1+')'},TIMES);
+const L=colLetter(8+i);
+setCell(wd,r,9+i,{formula:'SUMIF($A$'+DR0+':$A$'+DR1+',"'+d+'",'+L+DR0+':'+L+DR1+')'},TIMES);
 });
 });
 const wbio=wb.addWorksheet('生物量');
-const WCOL=8;
-const lastC2=8+Math.max(1,nPts);
-mkHead(wbio,b.name+' 浮游动物生物量（','mg/L）',b,nPts,lastC2,9,['类别','纲','目','科','属','种','拉丁文']);
-setCell(wbio,2,WCOL,{richText:[{text:'个体重',font:SONG_B},{text:'(mg/个)',font:TIMES_B}]},null,BLUE);
-const BR1=2+sp.length;
+const WCOL=9;
+const lastC2=10+Math.max(1,nPts);
+mkZooHead(wbio,b,nPts,lastC2,10);
+setCell(wbio,1,WCOL,{richText:[{text:'个体重',font:SONG_B},{text:'(mg/个)',font:TIMES_B}]},null,BLUE);
+const BR1=1+sp.length;
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
-setCell(wbio,r,1,s['类别']||s['门']||'',SONG);['纲','目','科','属','种'].forEach((k,i)=>setCell(wbio,r,2+i,s[k],SONG));
-setCellLat(wbio,r,lat);
+setCell(wbio,r,1,s['类别']||s['门']||'',SONG);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wbio,r,2+i,s[k],SONG));
+setCellLat(wbio,r,lat,8);
 const v=b.weights[lat];
 setCell(wbio,r,WCOL,v!=null?v:'',TIMES);
 b.points.forEach((p,i)=>{
-const L=colLetter(7+i);
-const bc=setCell(wbio,r,9+i,{formula:`IF(OR('密度'!${L}${DR0+ri}="",$H${r}=""),"",'密度'!${L}${DR0+ri}*$H${r})`},TIMES);bc.numFmt='0.0000';
+const L=colLetter(8+i);
+const bc=setCell(wbio,r,10+i,{formula:`IF(OR('密度'!${L}${DR0+ri}="",$I${r}=""),"",'密度'!${L}${DR0+ri}*$I${r})`},TIMES);bc.numFmt='0.0000';
 });
 });
 doors.forEach((d,di)=>{
 const r=BR1+2+di;
-setCell(wbio,r,8,d+'生物量',SONG);
+setCell(wbio,r,9,d+'生物量',SONG);
 b.points.forEach((p,i)=>{
-const L=colLetter(8+i);
-setCell(wbio,r,9+i,{formula:'SUMIF('+cc+'$A$'+R0+':$A$'+R1+',"'+d+'",'+L+DR0+':'+L+BR1+')'},TIMES);
+const L=colLetter(9+i);
+setCell(wbio,r,10+i,{formula:'SUMIF($A$'+DR0+':$A$'+DR1+',"'+d+'",'+L+DR0+':'+L+BR1+')'},TIMES);
 });
 });
 const wra=wb.addWorksheet('相对丰度(%)');
-mkHead(wra,b.name+' 浮游动物相对丰度（','%）',b,nPts,lastC,8,['类别','纲','目','科','属','种','拉丁文']);
+mkZooHead(wra,b,nPts,lastC,9);
 sp.forEach((lat,ri)=>{
 const r=DR0+ri, s=infoOf(lat);
-setCell(wra,r,1,s['类别']||s['门']||'',SONG);['纲','目','科','属','种'].forEach((k,i)=>setCell(wra,r,2+i,s[k],SONG));
-setCellLat(wra,r,lat);
+setCell(wra,r,1,s['类别']||s['门']||'',SONG);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wra,r,2+i,s[k],SONG));
+setCellLat(wra,r,lat,8);
 b.points.forEach((p,i)=>{
-const c0=colLetter(7+i);
-setCell(wra,r,8+i,{formula:'IF(OR('+cc+c0+(R0+ri)+'="",SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')=0),"",'+cc+c0+(R0+ri)+'/SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')*100)'},TIMES);
+const c0=colLetter(8+i);
+setCell(wra,r,9+i,{formula:'IF(OR('+cc+c0+(R0+ri)+'="",SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')=0),"",'+cc+c0+(R0+ri)+'/SUM('+cc+c0+'$'+R0+':$'+c0+'$'+R1+')*100)'},TIMES);
 });
 });
-autoWidth(wd,{fixed:{7:17.6}});
-autoWidth(wbio,{fixed:{7:17.6}});
-autoWidth(wra,{fixed:{7:17.6}});
+autoWidth(wd);autoWidth(wbio);autoWidth(wra); // 种、拉丁文列宽按内容自动调整
 return {wb, sp, R0, R1, nPts};
+}
+function mkZooHead(ws2,b,nPts,lastC,startC){ // 浮游动物各表：第一行 A1:H1 表头
+startC=startC||9;
+['类别','门','纲','目','科','属','种','拉丁文'].forEach((t,i)=>setCell(ws2,1,1+i,t,SONG_B,BLUE));
+for(let i=0;i<nPts;i++)setCell(ws2,1,startC+i,b.points[i].name,TIMES_B,GREEN);
 }
 </script><script>
 function buildZooWordDoc(b){
@@ -1338,13 +1378,14 @@ autoWidth(wra,{fixed:{7:17.6}});
 return {wb, sp, R0, R1, nPts};
 }
 </script><script>
-async function addDiversitySheets(wb, b, sp, R0, R1, nPts){
+async function addDiversitySheets(wb, b, sp, R0, R1, nPts, sc){
+sc=sc||'H'; // 浮游动物计数表点位自 I 列起
 const cc="'计数'!";
-const lastC=colLetter(7+Math.max(1,nPts)-1);
+const lastC=colLetter((sc==='I'?8:7)+Math.max(1,nPts)-1);
 const wd2=wb.addWorksheet('优势种');
 ['种','拉丁文','该区域第i个物种总数','该区域第i个物种出现频率','优势度Y（>0.02即为优势种）'].forEach((t,i)=>{const c=wd2.getCell(1,1+i);c.value=t;c.font=SONG_B;c.fill=BLUE;});
 sp.forEach((lat,ri)=>{
-const r=2+ri, s=infoOf(lat), rng=cc+'H'+(R0+ri)+':'+lastC+(R0+ri);
+const r=2+ri, s=infoOf(lat), rng=cc+sc+(R0+ri)+':'+lastC+(R0+ri);
 setCell(wd2,r,1,s['种'],SONG);
 setCell(wd2,r,2,lat,TIMES_I);
 setCell(wd2,r,3,{formula:'SUM('+rng+')'},TIMES);
@@ -1354,7 +1395,7 @@ setCell(wd2,r,5,{formula:'IF(SUM('+cc+'H'+R0+':'+lastC+R1+')=0,0,C'+r+'/SUM('+cc
 const wdv=wb.addWorksheet('群落多样性指标');
 ['采样点位','S','N','香农-维纳多样性指数','Pielou均匀度指数','Margalef丰富度指数','辛普森多样性指数'].forEach((t,i)=>{const c=wdv.getCell(1,1+i);c.value=t;c.font=SONG_B;c.fill=BLUE;});
 b.points.forEach((p,pi)=>{
-const r=2+pi, pc=colLetter(7+pi), rng=cc+pc+'$'+R0+':$'+pc+'$'+R1;
+const r=2+pi, pc=(sc==='I'?colLetter(8+pi):colLetter(7+pi)), rng=cc+pc+'$'+R0+':$'+pc+'$'+R1;
 setCell(wdv,r,1,p.name,TIMES_B);
 setCell(wdv,r,2,{formula:'COUNTIF('+rng+',">0")'},TIMES);
 setCell(wdv,r,3,{formula:'SUM('+rng+')'},TIMES);
@@ -1372,19 +1413,30 @@ function missingVols(){const b=getBatch();const store=b[bioKey()];return allSpec
 let PENDING=null;
 function openVolModal(mode,miss){
 PENDING=mode;
-const b=getBatch();
-const store=b[bioKey()],unit=bioUnit();
-document.getElementById('volModalList').innerHTML='<div class="card">'+miss.map(lat=>
-`<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span></div>
-<input type="number" min="0" style="width:120px" placeholder="${unit}" value="${store[lat]||''}" onchange="getBatch()['${bioKey()}']['${esc(lat)}']=parseFloat(this.value)||null;saveDB()">
-</div>`).join('')+'</div>';
-document.querySelector('#volModal h3').textContent='补录物种'+bioWord();
+const zoo=curCat().id==='zoo_q';
+const store=getBatch()[bioKey()];
+document.getElementById('volModalList').innerHTML='<div class="card">'+miss.map(lat=>{
+const k=zoo?zooKind(lat):{kind:'manual',label:bioWord(),unit:bioUnit()};
+const v=store[lat];
+const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
+`<input type="number" min="0" style="width:120px" placeholder="${k.kind==='manual'?k.unit:k.label+'('+k.unit+')'}" value="${v!=null?v:''}" data-vlat="${esc(lat)}">`;
+return `<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
+}).join('')+'</div>';
+document.querySelector('#volModal h3').textContent=zoo?'补录物种体重（填体积或体长）':'补录物种'+bioWord();
 document.getElementById('volModal').classList.add('on');
 }
 function closeVolModal(){PENDING=null;document.getElementById('volModal').classList.remove('on');}
 function confirmVolAndDownload(){
-const miss=missingVols();
-if(miss.length){alert('还有 '+miss.length+' 个物种未填体积（需大于 0）');return;}
+const store=getBatch()[bioKey()];let bad=0;
+document.querySelectorAll('#volModalList input[data-vlat]').forEach(el=>{
+const lat=el.dataset.vlat;const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
+if(k.kind==='fixed'){store[lat]=k.w;return;}
+const raw=parseFloat(el.value);
+if(!(raw>0)){bad++;return;}
+store[lat]=zooWeightFrom(k,raw);
+});
+if(bad){alert('还有 '+bad+' 个物种未填（需大于 0）');return;}
+saveDB();
 const mode=PENDING;
 document.getElementById('volModal').classList.remove('on');PENDING=null;
 if(mode==='full')doDownloadFull();else if(mode==='all')doDownloadAll();
@@ -1393,27 +1445,29 @@ async function buildDingWB(b){
 const wb=new ExcelJS.Workbook();
 const ws=wb.addWorksheet('定性');
 const zoo=b.cat==='zoo_d';
-const head=zoo?['类别','纲','目','科','属','种','拉丁文']:['门','纲','目','科','属','种','拉丁文'];
+const head=zoo?['类别','门','纲','目','科','属','种','拉丁文']:['门','纲','目','科','属','种','拉丁文'];
 const nPts=b.points.length;
-const lastC=7+Math.max(1,nPts);
+const taxC=head.length; // 7（浮游植物/着生藻类）或 8（浮游动物）
+const p0=taxC+1;
+const lastC=taxC+Math.max(1,nPts);
 const cat=CATS.find(c=>c.id===b.cat);
 const label=(cat?cat.name:'').replace('定性','');
-ws.mergeCells(1,1,2,6);
-setCellRT(ws,1,b.name+' '+label+'定性记录','（检出：＋）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
-if(nPts){ws.mergeCells(1,8,1,lastC);setCell(ws,1,8,'采样点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
-head.forEach((t,i)=>setCell(ws,2,1+i,t,SONG_B,BLUE));
-for(let i=0;i<nPts;i++)setCell(ws,2,8+i,b.points[i].name,TIMES_B,GREEN);
+ws.mergeCells(1,1,1,taxC); // 第一行 A1:G1（或 A1:H1）
+setCellRT(ws,1,b.name+' '+label+'定性鉴定数据','').alignment={vertical:'middle',horizontal:'center',wrapText:true};
+setCell(ws,1,p0,'采样点',SONG_B).alignment={horizontal:'center',vertical:'middle'};
+head.forEach((t,i)=>setCell(ws,2,1+i,t,SONG_B,BLUE)); // 第二行表头
+for(let i=0;i<nPts;i++)setCell(ws,2,p0+i,b.points[i].name,TIMES_B,GREEN);
 const all=allSpeciesOfBatch(b);
 const sp=sortByTax(all, zoo?zooDoors(b,all):undefined);
 const R0=3, R1=2+sp.length;
 sp.forEach((lat,ri)=>{
 const r=R0+ri, s=infoOf(lat);
-if(zoo){setCell(ws,r,1,s['类别']||s['门']||'',SONG);['纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,2+i,s[k],SONG));}
+if(zoo){setCell(ws,r,1,s['类别']||s['门']||'',SONG);['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,2+i,s[k],SONG));}
 else{['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,1+i,s[k],SONG));}
-setCellLat(ws,r,lat);
-b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,8+i,n>0?'＋':'',SONG);cell.alignment={vertical:'middle',horizontal:'center'};});
+setCellLat(ws,r,lat,taxC);
+b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,p0+i,n>0?'＋':'',SONG);cell.alignment={vertical:'middle',horizontal:'center'};});
 });
-autoWidth(ws,{fixed:{7:17.6}});
+autoWidth(ws); // 种、拉丁文等列宽按内容自动调整
 centerAll(wb);
 return wb;
 }
@@ -1460,7 +1514,7 @@ doDownloadFull();
 async function doDownloadFull(){
 const b=getBatch();
 const {wb,sp,R0,R1,nPts}=await buildFullWB(b);
-await addDiversitySheets(wb,b,sp,R0,R1,nPts);
+await addDiversitySheets(wb,b,sp,R0,R1,nPts,(b.cat==='zoo_q'?'I':'H'));
 centerAll(wb);
 await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-鉴定数据.xlsx'));
 }
@@ -1476,7 +1530,7 @@ try{
 const zip=new JSZip();
 zip.file(b.name+'-原始数据记录表.doc', await buildWordDoc(b));
 const {wb,sp,R0,R1,nPts}=await buildFullWB(b);
-await addDiversitySheets(wb,b,sp,R0,R1,nPts);
+await addDiversitySheets(wb,b,sp,R0,R1,nPts,(b.cat==='zoo_q'?'I':'H'));
 centerAll(wb);
 zip.file(b.name+'-鉴定数据.xlsx', await wb.xlsx.writeBuffer());
 zip.file(b.name+'-计数数据.xlsx', await (await buildJiShuWB(b)).xlsx.writeBuffer());
