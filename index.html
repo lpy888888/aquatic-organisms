@@ -44,7 +44,7 @@ label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#5a6a75;}
 .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;}
 .modal-mask.on{display:flex;}
-.modal{background:#fff;width:100%;max-width:440px;max-height:82vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;box-shadow:0 10px 40px rgba(0,0,0,.18);}
+.modal{background:#fff;width:100%;max-width:440px;max-height:82vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;}
 .modal h3{font-size:17px;margin-bottom:6px;}
 .warn{background:#fdf3e7;border:1px solid #f0c78a;color:#9a5b00;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;display:none;}
 .warn.on{display:block;}
@@ -607,6 +607,24 @@ if(!el.contains(e.target.closest('.swipe-del')))closeAll();
 },true);
 })();
 
+// —— 手机键盘弹出时避免输入框被顶出屏幕（六类板块通用） ——
+(function(){
+if(!window.visualViewport)return;
+var vv=window.visualViewport;
+function fixKb(){
+var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop); // 键盘高度估算
+var ms=document.querySelectorAll('.modal-mask.on');
+for(var i=0;i<ms.length;i++){ms[i].style.paddingBottom=kb>0?(kb+'px'):'';}
+}
+vv.addEventListener('resize',fixKb);
+vv.addEventListener('scroll',fixKb);
+})();
+document.addEventListener('focusin',function(e){
+var t=e.target;
+if(t&&((t.tagName==='INPUT')||(t.tagName==='SELECT'))){
+setTimeout(function(){try{t.scrollIntoView({block:'center',behavior:'smooth'});}catch(x){}},350); // 等待键盘动画完成后滚动到可视区
+}
+});
 function hintMsg(t){const el=document.getElementById('hintToast');if(!el)return;el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},2600);}
 function checkPwd(){
 var input=document.getElementById('pwdInput').value.trim();
