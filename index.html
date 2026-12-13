@@ -570,7 +570,7 @@ const total=steps.reduce((a,b)=>a+b,0);
 const proc=ding?'已记录':(steps.length? steps.join('+')+' = <b>'+total+'</b>' : '未计数');
 const ri=Object.keys(cur.counts).indexOf(lat);
 const storeV=(ding?null:getBatch()[bioKey()]);const hasV=!!(storeV&&storeV[lat]>0);
-const badge=hasV?`<span class="chip" style="background:#e8f6ee;margin:2px 0 0 0;font-size:11px">已填${curCat().id==='zoo_q'?'体重':'体积'}</span>`:'';
+const badge=hasV?`<span class="chip" style="background:#e8f6ee;margin:0 0 0 4px;font-size:11px">已填${curCat().id==='zoo_q'?'体重':'体积'}</span>`:'';
 const ctrl=ding?'':`<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
 <input id="in_${ri}" type="number" inputmode="numeric" min="1" style="width:46px;height:30px;padding:2px 1px;text-align:center;font-size:12px;flex-shrink:0" placeholder="数量">
 <button class="cnt-btn" style="width:34px;height:30px;font-size:12px;border-radius:8px" onclick="addStepSmart('${esc(lat)}',${ri})">加</button>
@@ -580,7 +580,7 @@ return `<div class="swipe-wrap">
 <div class="swipe-del" onclick="removeSp('${esc(lat)}')">删除</div>
 <div class="sp-row swipe-item" style="display:block" data-lat="${esc(lat)}">
 <div style="display:flex;align-items:flex-start;gap:6px">
-<div class="sp-name" style="flex:1;min-width:0">${esc(zh)}<span class="lat">${latHTML(lat)}${s?`<b class="door"> · ${esc(s['类别']||s['门'])}</b>`:'<b class="door"> · 不在名录</b>'}</span>${badge}</div>
+<div class="sp-name" style="flex:1;min-width:0">${esc(zh)}<span class="lat">${latHTML(lat)}${s?`<b class="door"> · ${esc(s['类别']||s['门'])}</b>`:'<b class="door"> · 不在名录</b>'}${badge}</span></div>
 ${ctrl}</div>
 <div class="sp-count">${proc}</div>
 </div></div>`;
@@ -625,14 +625,32 @@ if(!el.contains(e.target.closest('.swipe-del')))closeAll();
 },true);
 })();
 
-// —— 手机键盘弹出时避免输入框被顶出屏幕（六类板块通用） ——
+// —— 手机键盘弹出时避免界面被顶起/输入框被顶出屏幕（六类板块通用） ——
 (function(){
 if(!window.visualViewport)return;
 var vv=window.visualViewport;
 function fixKb(){
 var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop); // 键盘高度估算
+// 1) 弹窗：底部留白把浮窗托到键盘上方，并限制其高度不超过可视区
 var ms=document.querySelectorAll('.modal-mask.on');
-for(var i=0;i<ms.length;i++){ms[i].style.paddingBottom=kb>0?(kb+'px'):'';}
+for(var i=0;i<ms.length;i++){
+ms[i].style.paddingBottom=kb>0?(kb+'px'):'';
+var md=ms[i].querySelector('.modal');
+if(md)md.style.maxHeight=kb>0?(Math.round(vv.height)-20+'px'):'';
+}
+// 2) 计数界面：键盘弹出时压缩物种列表高度，让正在输入的行留在可视区，iOS 不再整体平移页面
+var sp=document.getElementById('spRows');
+if(sp){
+if(kb>0){
+var off=fixKb._off||300;
+sp.style.height=Math.max(160,Math.round(vv.height)-off+Math.round(window.scrollY||0))+'px';
+if(window.scrollY>0)window.scrollTo(0,0); // 抵消 iOS 自动平移
+}else{
+sp.style.height='';
+var bb=document.getElementById('btnBar');
+fixKb._off=sp.getBoundingClientRect().top+(bb?bb.offsetHeight:0)+16; // 记录基准
+}
+}
 }
 vv.addEventListener('resize',fixKb);
 vv.addEventListener('scroll',fixKb);
