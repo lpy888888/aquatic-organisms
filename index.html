@@ -216,16 +216,18 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div class="modal">
 <h3>添加名录外物种</h3>
 <div class="muted" style="margin-bottom:4px">带 * 为必填，其余可留空<br>仅本次计数有效，不会写入物种名录</div>
-<label id="lblLat">拉丁文 *</label><input id="cLat" placeholder="如 Microcystis sp.">
-<label id="lblCn">种（中文名）*</label><input id="cCn" placeholder="如 微囊藻">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+<div><label id="lblLat">拉丁文 *</label><input id="cLat" placeholder="如 Microcystis sp."></div>
+<div><label id="lblCn">种（中文名）*</label><input id="cCn" placeholder="如 微囊藻"></div>
 <div id="cCatWrap" style="display:none"><label>类别 *（五大类之一）</label><input id="cCat" list="catList" placeholder="如 轮虫">
 <datalist id="catList"></datalist></div>
-<label id="lblDoor">门 *</label><input id="cDoor" list="doorList" placeholder="如 蓝藻门">
-<datalist id="doorList"></datalist>
-<label>纲</label><input id="cGang" placeholder="可留空">
-<label>目</label><input id="cMu" placeholder="可留空">
-<label>科</label><input id="cKe" placeholder="可留空">
-<label>属</label><input id="cShu" placeholder="可留空">
+<div><label id="lblDoor">门 *</label><input id="cDoor" list="doorList" placeholder="如 蓝藻门">
+<datalist id="doorList"></datalist></div>
+<div><label>纲</label><input id="cGang" placeholder="可留空"></div>
+<div><label>目</label><input id="cMu" placeholder="可留空"></div>
+<div><label>科</label><input id="cKe" placeholder="可留空"></div>
+<div><label>属</label><input id="cShu" placeholder="可留空"></div>
+</div>
 <button class="btn green" onclick="saveCustomSp()">✓ 添加</button>
 <button class="btn gray" onclick="closeAddSpModal()">取消</button>
 </div>
@@ -288,7 +290,8 @@ const DOOR_OPTS={phyto:['蓝藻门','隐藻门','甲藻门','金藻门','黄藻�
 zoo:['原生动物门','轮虫动物门','节肢动物门'],
 benthos:['软体动物门','环节动物门','节肢动物门']};
 const CAT_OPTS={zoo:['原生动物','轮虫','枝角类','桡足类','浮游幼虫']};
-const CUSTOM_LAT=new Set(); // 本次会话添加的名录外物种（不计入名录显示、不写存储）
+const CUSTOM_LAT=new Set(); // 本批次添加的名录外物种（不计入名录显示、不写总名录）
+let SESSION_CUSTOM=[]; // 本会话加入 SPECIES 的名录外物种对象（切换批次时移除）
 function updateSpInfo(){
 var el=document.getElementById('spInfo');if(!el)return;
 el.innerHTML=Object.keys(LISTS).map(k=>{
@@ -372,8 +375,20 @@ closeCatModal(); openBatch(b.id);
 function openBatch(id){
 const b=DB.batches.find(x=>x.id===id); if(!b)return;
 if(!b.cat)b.cat='phyto_q';
-cur.batchId=id; cur.counts={}; cur.editPointId=null; cur.steps={}; cur.dirty=false;
+// 移出上一批次的名录外物种：仅限所属批次使用，不影响其他批次和总名录
+if(SESSION_CUSTOM.length){
+const oldL=LISTS[LIST_KEY];oldL.sp=oldL.sp.filter(x=>!SESSION_CUSTOM.includes(x));
+SESSION_CUSTOM=[];CUSTOM_LAT.clear();
+}
+// 载入本批次已记录的名录外物种（本批次下一罐可直接搜索）
 const cat=CATS.find(c=>c.id===b.cat)||CATS[1];
+const cs=b.customSpecies||[];
+if(cs.length){
+LISTS[cat.list].sp=LISTS[cat.list].sp.concat(cs);
+SESSION_CUSTOM=cs.slice();
+cs.forEach(sp=>CUSTOM_LAT.add(normLat(sp['拉丁文'])));
+}
+cur.batchId=id; cur.counts={}; cur.editPointId=null; cur.steps={}; cur.dirty=false;
 setList(cat.list);
 document.getElementById('hdrBatch').textContent=b.name;
 show('vCount'); renderCount();
@@ -471,8 +486,9 @@ s['类别']=cat;
 }else if(LIST_KEY==='zoo'&&v('cCat')){
 s['类别']=v('cCat'); // 浮游动物定性：类别选填，不填则归入"其他"汇总
 }
-SPECIES.push(s);rebuildIndex(); // 仅加入本次会话，不写名录
-CUSTOM_LAT.add(normLat(lat));
+SPECIES.push(s);rebuildIndex(); // 仅加入本批次，不写总名录
+CUSTOM_LAT.add(normLat(lat));SESSION_CUSTOM.push(s);
+if(cur.batchId){const b=getBatch();(b.customSpecies=b.customSpecies||[]).push(s);saveDB();}
 ['cLat','cCn','cDoor','cGang','cMu','cKe','cShu','cCat'].forEach(id=>document.getElementById(id).value='');
 document.getElementById('addSpModal').classList.remove('on');
 if(!(lat in cur.counts)){if(ding){cur.counts[lat]=1;cur.steps[lat]=[1];}else{cur.counts[lat]=0;cur.steps[lat]=[];}cur.dirty=true;}
@@ -548,11 +564,13 @@ if(!keys.length){el.innerHTML='<div class="empty">'+(isDing()?'搜索并点击�
 const ding=isDing();
 el.innerHTML=keys.map((lat)=>{
 const i=SP_INDEX[lat]; const s=i!==undefined?SPECIES[i]:null;
-const zh=s? s['种'] : '(名录外) '+lat;
+const zh=(s&&s['种'])?s['种']:lat; // 第一行始终显示中文名（缺失时以拉丁文代替）
 const steps=cur.steps[lat]||[];
 const total=steps.reduce((a,b)=>a+b,0);
 const proc=ding?'已记录':(steps.length? steps.join('+')+' = <b>'+total+'</b>' : '未计数');
 const ri=Object.keys(cur.counts).indexOf(lat);
+const storeV=(ding?null:getBatch()[bioKey()]);const hasV=!!(storeV&&storeV[lat]>0);
+const badge=hasV?`<span class="chip" style="background:#e8f6ee;margin:2px 0 0 0;font-size:11px">已填${curCat().id==='zoo_q'?'体重':'体积'}</span>`:'';
 const ctrl=ding?'':`<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
 <input id="in_${ri}" type="number" inputmode="numeric" min="1" style="width:46px;height:30px;padding:2px 1px;text-align:center;font-size:12px;flex-shrink:0" placeholder="数量">
 <button class="cnt-btn" style="width:34px;height:30px;font-size:12px;border-radius:8px" onclick="addStepSmart('${esc(lat)}',${ri})">加</button>
@@ -562,7 +580,7 @@ return `<div class="swipe-wrap">
 <div class="swipe-del" onclick="removeSp('${esc(lat)}')">删除</div>
 <div class="sp-row swipe-item" style="display:block" data-lat="${esc(lat)}">
 <div style="display:flex;align-items:flex-start;gap:6px">
-<div class="sp-name" style="flex:1;min-width:0">${s?esc(zh):latHTML(lat)}${s?`<span class="lat">${latHTML(lat)}<b class="door"> · ${esc(s['类别']||s['门'])}</b></span>`:''}</div>
+<div class="sp-name" style="flex:1;min-width:0">${esc(zh)}<span class="lat">${latHTML(lat)}${s?`<b class="door"> · ${esc(s['类别']||s['门'])}</b>`:'<b class="door"> · 不在名录</b>'}</span>${badge}</div>
 ${ctrl}</div>
 <div class="sp-count">${proc}</div>
 </div></div>`;
@@ -621,8 +639,8 @@ vv.addEventListener('scroll',fixKb);
 })();
 document.addEventListener('focusin',function(e){
 var t=e.target;
-if(t&&((t.tagName==='INPUT')||(t.tagName==='SELECT'))){
-setTimeout(function(){try{t.scrollIntoView({block:'center',behavior:'smooth'});}catch(x){}},350); // 等待键盘动画完成后滚动到可视区
+if(t&&t.closest&&t.closest('.modal')&&((t.tagName==='INPUT')||(t.tagName==='SELECT'))){
+setTimeout(function(){try{t.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(x){}},350); // 仅在弹窗内就近滚动，不动整个页面
 }
 });
 function hintMsg(t){const el=document.getElementById('hintToast');if(!el)return;el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},2600);}
@@ -784,7 +802,8 @@ const s=infoOf(lat);const v=store[lat];const k=SAVE_VOL_KINDS[idx];
 const filled=v!=null&&v>0;
 const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
 `<input id="sv_${idx}" type="number" min="0" style="width:120px" placeholder="${filled?'已填'+v+'，可改':'必填：'+k.label+'('+k.unit+')'}" value="${filled?v:''}">`;
-return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
+const badge=filled?'<span class="chip" style="background:#e8f6ee;margin:2px 0 0 0">已填'+(zoo?'体重':'体积')+'</span>':'';
+return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span>${badge}</div>${field}</div>`;
 }).join('')+'</div>';
 document.querySelector('#saveVolModal h3').textContent='录入本罐物种体重';
 document.getElementById('saveVolModal').classList.add('on');
@@ -1448,7 +1467,8 @@ const k=zoo?zooKind(lat):{kind:'manual',label:bioWord(),unit:bioUnit()};
 const v=store[lat];
 const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
 `<input type="number" min="0" style="width:120px" placeholder="${k.kind==='manual'?k.unit:k.label+'('+k.unit+')'}" value="${v!=null?v:''}" data-vlat="${esc(lat)}">`;
-return `<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
+const badge=(v!=null&&v>0)?'<span class="chip" style="background:#e8f6ee;margin:2px 0 0 0">已填'+(zoo?'体重':'体积')+'</span>':'';
+return `<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span>${badge}</div>${field}</div>`;
 }).join('')+'</div>';
 document.querySelector('#volModal h3').textContent=zoo?'补录物种体重（填体积或体长）':'补录物种'+bioWord();
 document.getElementById('volModal').classList.add('on');
