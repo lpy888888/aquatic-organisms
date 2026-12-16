@@ -42,9 +42,9 @@ label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .cnt-btn{width:44px;height:44px;border:none;border-radius:10px;background:#e3ecf2;font-size:22px;color:var(--pri);flex-shrink:0;}
 .cnt-val{width:56px;text-align:center;font-size:18px;font-weight:600;padding:8px 4px;flex-shrink:0;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#5a6a75;}
-.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:16px;}
 .modal-mask.on{display:flex;}
-.modal{background:#fff;width:100%;max-width:440px;max-height:82vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;}
+.modal{background:#fff;width:100%;max-width:440px;max-height:78vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;margin-top:12px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .modal h3{font-size:17px;margin-bottom:6px;}
 .warn{background:#fdf3e7;border:1px solid #f0c78a;color:#9a5b00;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;display:none;}
 .warn.on{display:block;}
@@ -359,6 +359,7 @@ function openCatPicker(){
 document.getElementById('catGrid').innerHTML=CATS.map(c=>
 `<button class="btn ${c.ready?'':'gray'}" style="margin:0;padding:12px 4px;font-size:14px" onclick="pickCat('${c.id}')">${c.name}${c.ready?'':'<br><span style="font-size:11px;opacity:.75">后续完善中</span>'}</button>`).join('');
 document.getElementById('catModal').classList.add('on');
+setTimeout(kbFix,60);
 }
 function closeCatModal(){document.getElementById('catModal').classList.remove('on');}
 function pickCat(id){
@@ -461,6 +462,7 @@ document.getElementById('lblLat').textContent=ding?'拉丁文（选填，留空�
 document.getElementById('lblCn').textContent=ding?'种（中文名，必填）':'种（中文名）*';
 document.getElementById('lblDoor').textContent=(ding||isZoo)?'门（选填）':'门 *';
 document.getElementById('addSpModal').classList.add('on');
+setTimeout(kbFix,60);
 }
 function closeAddSpModal(){
 document.getElementById('addSpModal').classList.remove('on');
@@ -626,35 +628,27 @@ if(!el.contains(e.target.closest('.swipe-del')))closeAll();
 })();
 
 // —— 手机键盘弹出时避免界面被顶起/输入框被顶出屏幕（六类板块通用） ——
-(function(){
-if(!window.visualViewport)return;
-var vv=window.visualViewport;
-function fixKb(){
+var KB_VV=window.visualViewport||null;
+function kbFix(){
+if(!KB_VV)return;
+var vv=KB_VV;
 var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop); // 键盘高度估算
-// 1) 弹窗：底部留白把浮窗托到键盘上方，并限制其高度不超过可视区
-var ms=document.querySelectorAll('.modal-mask.on');
-for(var i=0;i<ms.length;i++){
-ms[i].style.paddingBottom=kb>0?(kb+'px'):'';
-var md=ms[i].querySelector('.modal');
-if(md)md.style.maxHeight=kb>0?(Math.round(vv.height)-20+'px'):'';
-}
+// 1) 弹窗：静态顶部对齐（见 CSS），键盘弹出位置不变，此处不做任何处理
 // 2) 计数界面：键盘弹出时压缩物种列表高度，让正在输入的行留在可视区，iOS 不再整体平移页面
 var sp=document.getElementById('spRows');
 if(sp){
 if(kb>0){
-var off=fixKb._off||300;
+var off=kbFix._off||300;
 sp.style.height=Math.max(160,Math.round(vv.height)-off+Math.round(window.scrollY||0))+'px';
 if(window.scrollY>0)window.scrollTo(0,0); // 抵消 iOS 自动平移
 }else{
 sp.style.height='';
 var bb=document.getElementById('btnBar');
-fixKb._off=sp.getBoundingClientRect().top+(bb?bb.offsetHeight:0)+16; // 记录基准
+kbFix._off=sp.getBoundingClientRect().top+(bb?bb.offsetHeight:0)+16; // 记录基准
 }
 }
 }
-vv.addEventListener('resize',fixKb);
-vv.addEventListener('scroll',fixKb);
-})();
+if(KB_VV){KB_VV.addEventListener('resize',kbFix);KB_VV.addEventListener('scroll',kbFix);}
 document.addEventListener('focusin',function(e){
 var t=e.target;
 if(t&&t.closest&&t.closest('.modal')&&((t.tagName==='INPUT')||(t.tagName==='SELECT'))){
@@ -686,6 +680,7 @@ document.getElementById('pmZoo').style.display=zoo?'block':'none';
 document.getElementById('pmZz').style.display=zz?'block':'none';
 document.getElementById('savePointTitle').textContent=ding?'保存采样点位':(zz?'保存采样点位（着生藻类定量：N = n×V1/(V2×S)）':'保存采样点位');
 document.getElementById('modal').classList.add('on');
+setTimeout(kbFix,60);
 checkMissing();
 }
 function closeModal(){ document.getElementById('modal').classList.remove('on'); }
@@ -825,6 +820,7 @@ return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="la
 }).join('')+'</div>';
 document.querySelector('#saveVolModal h3').textContent='录入本罐物种体重';
 document.getElementById('saveVolModal').classList.add('on');
+setTimeout(kbFix,60);
 }
 function confirmSaveVol(){
 const b=getBatch();const miss=[];
@@ -1490,6 +1486,7 @@ return `<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span
 }).join('')+'</div>';
 document.querySelector('#volModal h3').textContent=zoo?'补录物种体重（填体积或体长）':'补录物种'+bioWord();
 document.getElementById('volModal').classList.add('on');
+setTimeout(kbFix,60);
 }
 function closeVolModal(){PENDING=null;document.getElementById('volModal').classList.remove('on');}
 function confirmVolAndDownload(){
