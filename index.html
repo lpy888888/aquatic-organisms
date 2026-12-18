@@ -42,9 +42,9 @@ label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .cnt-btn{width:44px;height:44px;border:none;border-radius:10px;background:#e3ecf2;font-size:22px;color:var(--pri);flex-shrink:0;}
 .cnt-val{width:56px;text-align:center;font-size:18px;font-weight:600;padding:8px 4px;flex-shrink:0;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#5a6a75;}
-.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:12px 16px;}
 .modal-mask.on{display:flex;}
-.modal{background:#fff;width:100%;max-width:440px;max-height:78vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.modal{background:#fff;width:100%;max-width:440px;max-height:46vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;margin-top:10px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .modal h3{font-size:17px;margin-bottom:6px;}
 .warn{background:#fdf3e7;border:1px solid #f0c78a;color:#9a5b00;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;display:none;}
 .warn.on{display:block;}
@@ -720,7 +720,7 @@ function kbFix(){
 if(!KB_VV)return;
 var vv=KB_VV;
 var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop); // 键盘高度估算
-// 1) 弹窗：静态顶部对齐（见 CSS），键盘弹出位置不变，此处不做任何处理
+// 1) 弹窗：静态顶部对齐（见 CSS），高度不超过键盘线，输入框永远不会被键盘遮挡，系统不再平移页面
 // 2) 计数界面：键盘弹出时压缩物种列表高度，让正在输入的行留在可视区，iOS 不再整体平移页面
 var sp=document.getElementById('spRows');
 if(sp){
