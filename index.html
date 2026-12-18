@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>水生生物鉴定助手</title>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -10,13 +10,18 @@
 <style>
 :root{--pri:#1a6f9e;--pri-d:#145578;--bg:#f2f5f7;--card:#fff;--danger:#c0392b;--ok:#27ae60;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
-body{font-family:"Times New Roman","宋体",serif;background:var(--bg);max-width:640px;margin:0 auto;min-height:100vh;}
-header{background:var(--pri);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:"Times New Roman","宋体",serif;background:var(--bg);max-width:640px;margin:0 auto;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;}
+header{background:var(--pri);color:#fff;padding:14px 16px;position:relative;flex-shrink:0;z-index:50;display:flex;align-items:center;gap:10px;}
 header h1{font-size:17px;flex:1;}
 header.ctr h1{text-align:center;}
 header button{background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px 12px;border-radius:8px;font-size:14px;}
-.view{display:none;padding:12px;}
+.view{display:none;padding:12px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .view.on{display:block;}
+#vCount.on{display:flex;flex-direction:column;overflow:hidden;}
+#vCount.on>*{flex-shrink:0;}
+#vCount.on #spList{flex:1;min-height:0;display:flex;flex-direction:column;}
+#vCount #spCountTitle{flex-shrink:0;}
 .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);}
 .btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;background:var(--pri);color:#fff;margin-top:10px;}
 .btn:active{background:var(--pri-d);}
@@ -42,9 +47,9 @@ label{font-size:14px;color:#5a6a75;display:block;margin:12px 0 6px;}
 .cnt-btn{width:44px;height:44px;border:none;border-radius:10px;background:#e3ecf2;font-size:22px;color:var(--pri);flex-shrink:0;}
 .cnt-val{width:56px;text-align:center;font-size:18px;font-weight:600;padding:8px 4px;flex-shrink:0;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;color:#5a6a75;}
-.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:12px 16px;}
+.modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center;padding:12px 16px;}
 .modal-mask.on{display:flex;}
-.modal{background:#fff;width:100%;max-width:440px;max-height:46vh;overflow-y:auto;border-radius:16px;padding:18px 16px 24px;margin-top:10px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.modal{background:#fff;width:100%;max-width:440px;max-height:calc(100% - 24px);overflow-y:auto;border-radius:16px;padding:18px 16px 24px;box-shadow:0 10px 40px rgba(0,0,0,.18);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 .modal h3{font-size:17px;margin-bottom:6px;}
 .warn{background:#fdf3e7;border:1px solid #f0c78a;color:#9a5b00;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;display:none;}
 .warn.on{display:block;}
@@ -57,7 +62,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 .empty{text-align:center;color:#8a97a3;padding:40px 0;font-size:14px;}
 .chip{display:inline-block;background:#e3ecf2;color:var(--pri-d);border-radius:8px;padding:3px 10px;font-size:12px;margin:2px;}
 .dl-sm{padding:8px 1px;font-size:12.5px;line-height:1.5;margin-top:0;border-radius:11px;white-space:nowrap;}
-#spRows{height:calc(100vh - 342px);height:calc(100dvh - 342px);overflow-y:auto;-webkit-overflow-scrolling:touch;}
+#spRows{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .sp-name{font-size:13px;}
 .sp-name .lat{font-size:11px;}
 .sp-count{font-size:11px;color:#8a97a3;margin-top:2px;word-break:break-all;overflow:visible;}
@@ -84,7 +89,6 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 .pwd-box button:active{opacity:.85}
 .pwd-err{color:#c0392b;font-size:10pt;margin-top:8px;min-height:16px}
 </style>
-<base target="_blank">
 <base target="_blank">
 </head>
 <body>
@@ -714,26 +718,31 @@ if(!el.contains(e.target.closest('.swipe-del')))closeAll();
 },true);
 })();
 
-// —— 手机键盘弹出时避免界面被顶起/输入框被顶出屏幕（六类板块通用） ——
+// —— 手机键盘：界面整体固定不动，键盘只“覆盖”在内容上方，不推动/下拉任何元素 ——
 var KB_VV=window.visualViewport||null;
+function keepInputVisible(el){
+if(!KB_VV)return;
+if(!el||!(el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT'))return;
+var visBottom=KB_VV.offsetTop+KB_VV.height; // 可视区底边（键盘上方那条线）
+var r=el.getBoundingClientRect();
+if(r.bottom<=visBottom)return; // 输入框已经在键盘上方，无需滚动
+var node=el.parentElement;
+while(node&&node!==document.body){
+var s=getComputedStyle(node);
+if((s.overflowY==='auto'||s.overflowY==='scroll')&&node.scrollHeight>node.clientHeight){
+node.scrollTop+=(r.bottom-visBottom)+12; // 只在所属容器内滚动，页面本身不动
+return;
+}
+node=node.parentElement;
+}
+}
 function kbFix(){
 if(!KB_VV)return;
-var vv=KB_VV;
-var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop); // 键盘高度估算
-// 1) 弹窗：静态顶部对齐（见 CSS），高度不超过键盘线，输入框永远不会被键盘遮挡，系统不再平移页面
-// 2) 计数界面：键盘弹出时压缩物种列表高度，让正在输入的行留在可视区，iOS 不再整体平移页面
-var sp=document.getElementById('spRows');
-if(sp){
-if(kb>0){
-var off=kbFix._off||300;
-sp.style.height=Math.max(160,Math.round(vv.height)-off)+'px';
-}else{
-sp.style.height='';
-var bb=document.getElementById('btnBar');
-kbFix._off=sp.getBoundingClientRect().top+(bb?bb.offsetHeight:0)+16; // 记录基准
+keepInputVisible(document.activeElement);
 }
-}
-}
+document.addEventListener('focusin',function(e){
+setTimeout(function(){keepInputVisible(e.target);},300); // 等键盘完全弹出
+});
 if(KB_VV){KB_VV.addEventListener('resize',kbFix);KB_VV.addEventListener('scroll',kbFix);}
 function hintMsg(t){const el=document.getElementById('hintToast');if(!el)return;el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none';},2600);}
 function checkPwd(){
