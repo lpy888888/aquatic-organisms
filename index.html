@@ -90,6 +90,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 .pwd-err{color:#c0392b;font-size:10pt;margin-top:8px;min-height:16px}
 </style>
 <base target="_blank">
+<base target="_blank">
 </head>
 <body>
 <div id="hintToast"></div>
@@ -131,7 +132,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 </div>
 <div id="sugg" class="sugg" style="display:none"></div>
 </div>
-<div class="card" id="spList"><div id="spCountTitle">本罐已选 0 种</div><div id="spRows"></div></div>
+<div class="card" id="spList"><div id="spCountTitle">本罐已鉴定出 0 种，共 0 cells</div><div id="spRows"></div></div>
 <div id="btnBar">
 <button class="btn green" id="btnFinish" onclick="openFinishModal()" style="flex:1">✓ 完成本罐（保存采样点位）</button>
 <button class="btn gray" style="flex:1" onclick="resetCounts()">清空当前计数</button>
@@ -261,9 +262,9 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 </div>
 <script>
 const LISTS={
-phyto:{label:'浮游植物',file:'species.json',ls:'phyto_species',sp:[],idx:{}},
+phyto:{label:'浮游植物',file:'fyzw.json',ls:'phyto_species',sp:[],idx:{}},
 zoo:{label:'浮游动物',file:'fydw.json',ls:'zoo_species',sp:[],idx:{}},
-benthos:{label:'底栖动物',file:'benthos.json',ls:'benthos_species',sp:[],idx:{}}
+benthos:{label:'底栖动物',file:'dqdw.json',ls:'benthos_species',sp:[],idx:{}}
 };
 let LIST_KEY='phyto';
 let SPECIES=[], SP_INDEX={};
@@ -640,7 +641,7 @@ function renderCount(){
 renderPointChips();
 const keys=Object.keys(cur.counts).reverse(); // 新添加的在上
 document.getElementById('ptSaved').textContent='已保存采样点位：'+getBatch().points.length;
-document.getElementById('spCountTitle').textContent='本罐已选 '+Object.keys(cur.counts).length+' 种';
+const _k=Object.keys(cur.counts),_t=_k.reduce((a,x)=>a+(+cur.counts[x]||0),0),_n=parseFloat(_t.toFixed(2));document.getElementById('spCountTitle').textContent='本罐已鉴定出 '+_k.length+' 种，共 '+_n+(LIST_KEY==='phyto'?' cells':' ind.');
 const el=document.getElementById('spRows');
 if(!keys.length){el.innerHTML='<div class="empty">'+(isDing()?'搜索并点击物种记录检出（＋）':'搜索并点击物种开始计数')+'<br>或添加名录外物种</div>';return;}
 const ding=isDing();
