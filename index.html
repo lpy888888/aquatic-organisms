@@ -194,6 +194,11 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div><label>样品定容体积 V1（mL）</label><input id="fZV1" type="number" placeholder="如 50"></div>
 <div><label>镜检观察体积 V2（mL）</label><input id="fZV2" type="number" placeholder="如 0.1"></div>
 </div></div>
+<div id="pmDj" style="display:none"><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+<div><label>采样面积（分子）</label><input id="fDjAreaN" type="number" placeholder="如 1"></div>
+<div><label>采样面积（分母）</label><input id="fDjAreaD" type="number" placeholder="如 16（即 1/16 m²）"></div>
+<div><label>样品挑拣比例</label><select id="fDjPick"><option value="1">全挑拣</option><option value="0.5">挑拣 1/2</option><option value="0.25">挑拣 1/4</option></select></div>
+</div></div>
 <div id="missWarn" class="warn"></div>
 <button class="btn green" onclick="savePoint()">保存</button>
 <button class="btn gray" onclick="closeModal()">取消</button>
@@ -352,12 +357,12 @@ const CATS=[
 {id:'zoo_q',name:'浮游动物定量',ready:true,list:'zoo'},
 {id:'zz_d',name:'着生藻类定性',ready:true,list:'phyto'},
 {id:'zz_q',name:'着生藻类定量',ready:true,list:'phyto'},
-{id:'dj_d',name:'底栖动物定性',ready:false,list:'benthos'},
-{id:'dj_q',name:'底栖动物定量',ready:false,list:'benthos'}];
+{id:'dj_d',name:'底栖动物定性',ready:true,list:'benthos'},
+{id:'dj_q',name:'底栖动物定量',ready:true,list:'benthos'}];
 DB.batches.forEach(b=>{if(!b.cat)b.cat='phyto_q';}); // 旧数据归入浮游植物定量
 function curCat(){const b=getBatch();return CATS.find(c=>c.id===(b&&b.cat))||CATS[1];}
 function isDing(){return curCat().id.slice(-2)==='_d';} // 定性：只记检出，不计数
-let cur = {batchId:null, counts:{}, editPointId:null, steps:{}, dirty:false};
+let cur = {batchId:null, counts:{}, editPointId:null, steps:{}, weights:{}, dirty:false};
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function getBatch(){ return DB.batches.find(b=>b.id===cur.batchId); }
 const VIEWS=['vBatches','vCount','vVolume','vExport'];
@@ -408,7 +413,7 @@ LISTS[cat.list].sp=LISTS[cat.list].sp.concat(cs);
 SESSION_CUSTOM=cs.slice();
 cs.forEach(sp=>CUSTOM_LAT.add(normLat(sp['拉丁文'])));
 }
-cur.batchId=id; cur.counts={}; cur.editPointId=null; cur.steps={}; cur.dirty=false;
+cur.batchId=id; cur.counts={}; cur.editPointId=null; cur.steps={}; cur.weights={}; cur.dirty=false;
 setList(cat.list);
 document.getElementById('hdrBatch').textContent=b.name;
 show('vCount'); renderCount();
@@ -433,12 +438,13 @@ ${c.ready?'':'<span class="chip" style="background:#f0f0f0;color:#999;margin:0">
 if(open){
 h+='<div style="border-top:1px solid #eef1f3">';
 h+=bs.length?bs.map(b=>`
-<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #f6f8f9">
+<div class="swipe-wrap" style="border-bottom:1px solid #f6f8f9">
+<div class="swipe-del" onclick="delBatch('${b.id}')">删除</div>
+<div class="swipe-item" style="display:flex;align-items:center;gap:8px;padding:10px 14px" data-bid="${b.id}">
 <div style="flex:1;min-width:0;cursor:pointer" onclick="openBatch('${b.id}')">
 <b>${esc(b.name)}</b><div class="muted" style="font-size:12px">${b.created} · ${b.points.length} 个采样点位</div>
 </div>
-<button class="btn sm red" onclick="delBatch('${b.id}')">删除</button>
-</div>`).join(''):'<div class="empty" style="padding:18px 0">该类别暂无批次</div>';
+</div></div>`).join(''):'<div class="empty" style="padding:18px 0">该类别暂无批次</div>';
 h+='</div>';
 }
 return h+'</div>';
@@ -528,7 +534,7 @@ if(id!==cur.editPointId){
 const hasUnsaved=cur.editPointId?cur.dirty:(Object.keys(cur.counts).length>0);
 if(hasUnsaved&&!confirm('当前有未保存的计数，载入采样点位 '+p.name+' 将丢弃这些计数，继续？'))return;
 }
-cur.counts=JSON.parse(JSON.stringify(p.counts));cur.steps=JSON.parse(JSON.stringify(p.steps||{}));cur.editPointId=id;cur.dirty=false;renderCount();
+cur.counts=JSON.parse(JSON.stringify(p.counts));cur.steps=JSON.parse(JSON.stringify(p.steps||{}));cur.weights=JSON.parse(JSON.stringify(p.weights||{}));cur.editPointId=id;cur.dirty=false;renderCount();
 window.scrollTo(0,0);
 }
 function exitEdit(){
@@ -652,19 +658,20 @@ const steps=cur.steps[lat]||[];
 const total=steps.reduce((a,b)=>a+b,0);
 const proc=ding?'已记录':(steps.length? steps.join('+')+' = <b>'+total+'</b>' : '未计数');
 const ri=Object.keys(cur.counts).indexOf(lat);
-const storeV=(ding?null:getBatch()[bioKey()]);const hasV=!!(storeV&&storeV[lat]>0);
+const storeV=(ding||curCat().id==='dj_q')?null:getBatch()[bioKey()];const hasV=!!(storeV&&storeV[lat]>0);
 const badge=hasV?`<span class="chip" style="background:#e8f6ee;margin:0 0 0 4px;font-size:11px;font-style:normal">已填${curCat().id==='zoo_q'?'体重':'体积'}</span>`:'';
 const ctrl=ding?'':`<div style="display:flex;align-items:flex-start;gap:3px;flex-shrink:0">
 <input id="in_${ri}" type="number" inputmode="numeric" min="1" style="width:46px;height:30px;padding:2px 1px;text-align:center;font-size:12px;flex-shrink:0" placeholder="数量">
 <button class="cnt-btn" style="width:34px;height:30px;font-size:12px;border-radius:8px" onclick="addStepSmart('${esc(lat)}',${ri})">加</button>
 <button class="cnt-btn" style="width:30px;height:30px;font-size:12px;border-radius:8px" onclick="undoStep('${esc(lat)}')">↩</button>
 </div>`;
+const djW=(curCat().id==='dj_q')?`<div style="margin-top:4px"><input id="wt_${ri}" type="number" inputmode="decimal" step="0.0001" min="0" style="width:130px;height:28px;padding:2px 4px;font-size:12px" placeholder="湿重（g/ind.）" value="${(cur.weights&&cur.weights[lat]!=null)?cur.weights[lat]:''}" onchange="cur.weights=cur.weights||{};cur.weights['${esc(lat)}']=parseFloat(this.value)||null;cur.dirty=true"></div>`:'';
 return `<div class="swipe-wrap">
 <div class="swipe-del" onclick="removeSp('${esc(lat)}')">删除</div>
 <div class="sp-row swipe-item" style="display:block" data-lat="${esc(lat)}">
 <div style="display:flex;align-items:flex-start;gap:6px">
 <div class="sp-name" style="flex:1;min-width:0">${esc(zh)}<span class="lat">${latHTML(lat)}${s?`<b class="door"> · ${esc(s['类别']||s['门'])}</b>`:'<b class="door"> · 不在名录</b>'}${badge}</span></div>
-${ctrl}</div>
+${ctrl}${djW}</div>
 <div class="sp-count">${proc}</div>
 </div></div>`;
 }).join('');
@@ -690,6 +697,44 @@ if(lpT&&(Math.abs(e.touches[0].clientX-lpX)>10||Math.abs(e.touches[0].clientY-lp
 },{passive:true});
 el.addEventListener('touchend',()=>clearTimeout(lpT),{passive:true});
 el.addEventListener('touchcancel',()=>clearTimeout(lpT),{passive:true});
+el.addEventListener('touchmove',e=>{
+if(!target)return;
+const dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;
+if(!swiping){
+if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy))swiping=true;
+else return;
+}
+e.preventDefault();
+const base=target.classList.contains('open')?-64:0;
+let x=base+dx;if(x>0)x=0;if(x<-64)x=-64;
+target.style.transform='translateX('+x+'px)';
+},{passive:false});
+el.addEventListener('touchend',e=>{
+if(!target)return;
+const dx=e.changedTouches[0].clientX-sx;
+if(swiping){
+if(dx<-20){closeAll();target.classList.add('open');}
+else if(dx>20)target.classList.remove('open');
+target.style.transform='';
+}
+target=null;swiping=false;
+});
+el.addEventListener('click',e=>{
+const item=e.target.closest('.swipe-item');
+if(!item)return;
+if(!el.contains(e.target.closest('.swipe-del')))closeAll();
+},true);
+})();
+
+// 批次列表：左滑出现删除键
+(function(){
+const el=document.getElementById('batchList');if(!el)return;
+let sx=0,sy=0,target=null,swiping=false;
+function closeAll(){el.querySelectorAll('.swipe-item.open').forEach(x=>{x.classList.remove('open');x.style.transform='';});}
+el.addEventListener('touchstart',e=>{
+const item=e.target.closest('.swipe-item');if(!item)return;
+sx=e.touches[0].clientX;sy=e.touches[0].clientY;target=item;swiping=false;
+},{passive:true});
 el.addEventListener('touchmove',e=>{
 if(!target)return;
 const dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;
@@ -764,10 +809,12 @@ const keys=Object.keys(cur.counts);
 if(!keys.length){alert('请先添加并计数物种');return;}
 const zoo=curCat().id==='zoo_q';
 const zz=curCat().id==='zz_q';
+const dj=curCat().id==='dj_q';
 const ding=isDing();
-document.getElementById('pmPhyto').style.display=(!zoo&&!zz&&!ding)?'block':'none';
+document.getElementById('pmPhyto').style.display=(!zoo&&!zz&&!dj&&!ding)?'block':'none';
 document.getElementById('pmZoo').style.display=zoo?'block':'none';
 document.getElementById('pmZz').style.display=zz?'block':'none';
+document.getElementById('pmDj').style.display=dj?'block':'none';
 document.getElementById('savePointTitle').textContent=ding?'保存采样点位':(zz?'保存采样点位（着生藻类定量：N = n×V1/(V2×S)）':'保存采样点位');
 document.getElementById('modal').classList.add('on');
 setTimeout(kbFix,60);
@@ -779,11 +826,21 @@ const m=document.getElementById('fMethod').value;
 document.getElementById('wrapFields').style.display = (m==='shiye')?'block':'none';
 checkMissing();
 }
-['fSampleVol','fConcVol','fObsVol','fFields','fDiam','fZSample','fZConc','fZCount','fZS','fZV1','fZV2'].forEach(id=>{
+['fSampleVol','fConcVol','fObsVol','fFields','fDiam','fZSample','fZConc','fZCount','fZS','fZV1','fZV2','fDjAreaN','fDjAreaD'].forEach(id=>{
 document.getElementById(id).addEventListener('input',checkMissing);
 });
 function checkMissing(){
 if(isDing()){document.getElementById('missWarn').classList.remove('on');return true;}
+if(curCat().id==='dj_q'){
+const miss=[];
+if(!document.getElementById('fDjAreaN').value&&!document.getElementById('fDjAreaD').value) miss.push('采样面积（分子/分母）');
+const w=document.getElementById('missWarn');
+if(miss.length){
+w.classList.add('on');
+w.innerHTML='⚠ 缺少：'+miss.join('、')+'。<br>仍可保存，但该采样点位只进行“纯计数数据（Excel）”，不参与密度与其他指标计算。';
+}else w.classList.remove('on');
+return miss.length===0;
+}
 if(curCat().id==='zz_q'){
 const miss=[];
 if(!document.getElementById('fZS').value) miss.push('采样面积 S（cm²）');
@@ -831,16 +888,24 @@ function savePoint(){
 const b=getBatch();
 const zoo=curCat().id==='zoo_q';
 const zz=curCat().id==='zz_q';
+const dj=curCat().id==='dj_q';
 const ding=isDing();
 const p={
 id:(cur.editPointId||uid()),
 name:document.getElementById('fPoint').value.trim()||('P'+(b.points.length+1)),
 counts:JSON.parse(JSON.stringify(cur.counts)),
 steps:JSON.parse(JSON.stringify(cur.steps)),
+weights:JSON.parse(JSON.stringify(cur.weights||{})),
 savedAt:new Date().toLocaleString('zh-CN')
 };
 if(ding){
 p.method='ding';
+}else if(dj){
+const _n=document.getElementById('fDjAreaN').value.trim()||'1';
+const _d=document.getElementById('fDjAreaD').value.trim();
+p.sampleArea=_d&&_d!=='1'?(_n+'/'+_d):_n;
+p.pickRatio=document.getElementById('fDjPick').value||'1';
+p.method='dj';
 }else if(zoo){
 // 浮游动物：V3采样量(L)→sampleVol，V2浓缩体积(mL)→concVol，V1计数体积(mL)→obsVol
 p.sampleVol=parseFloat(document.getElementById('fZSample').value)||null;
@@ -864,7 +929,7 @@ p.diam=parseFloat(document.getElementById('fDiam').value)||null;
 if(cur.editPointId){const _i=b.points.findIndex(x=>x.id===cur.editPointId);if(_i>-1)b.points[_i]=p;cur.editPointId=null;}else b.points.push(p);
 saveDB();
 const volLats=Object.keys(cur.counts).filter(l=>(cur.counts[l]||0)>0);
-cur.counts={}; cur.steps={}; cur.dirty=false; cur.editPointId=null;
+cur.counts={}; cur.steps={}; cur.weights={}; cur.dirty=false; cur.editPointId=null;
 closeModal();
 document.getElementById('fPoint').value='';
 document.getElementById('fFields').value=''; document.getElementById('fDiam').value='';
@@ -981,7 +1046,10 @@ rows.sort((a,b)=>b.Y-a.Y);
 return rows;
 }
 function relAbund(p,lat){ const N=Object.values(p.counts).reduce((a,b)=>a+b,0); return N? (p.counts[lat]||0)/N*100 : null; }
-function goVolume(){ show('vVolume'); renderVolumes(); }
+function goVolume(){
+if(curCat().id==='dj_q'){alert('底栖动物：请在计数列表的物种行直接填写湿重（g/ind.）');return;}
+show('vVolume'); renderVolumes();
+}
 function renderVolumes(){
 const b=getBatch();
 const lats=new Set();
@@ -1154,6 +1222,7 @@ autoWidth(ws,{fixed:{7:17.6}}); // G列拉丁文3.40cm
 return {wb, sp, R0, R1, nPts};
 }
 async function buildJiShuWB(b){
+if(b.cat==='dj_q'){const r=await buildDjCountWB(b,false,true);centerAll(r.wb);return r.wb;}
 if(b.cat==='zoo_q'){const r=await buildZooCountWB(b,false,true);centerAll(r.wb);return r.wb;}
 if(b.cat==='zz_q'){const r=await buildZzCountWB(b,false,true);centerAll(r.wb);return r.wb;}
 const r=await buildCountWB(b,false,true);
@@ -1373,6 +1442,131 @@ setCell(wra,r,9+i,{formula:'IF(OR('+cc+c0+(R0+ri)+'="",SUM('+cc+c0+'$'+R0+':$'+c
 autoWidth(wd);autoWidth(wbio);autoWidth(wra); // 种、拉丁文列宽按内容自动调整
 return {wb, sp, R0, R1, nPts};
 }
+function djAreaValue(p){ // "1/16" 或小数 → m²；null=缺参数
+if(p.sampleArea==null||p.sampleArea==='')return null;
+const m=String(p.sampleArea).split('/');
+const a=m.length>1?(parseFloat(m[0])||0)/(parseFloat(m[1])||0):parseFloat(m[0]);
+return a>0?a:null;
+}
+function djPickValue(p){const r=parseFloat(p.pickRatio);return r>0?r:1;}
+function djDensity(p,lat){const a=djAreaValue(p);if(a==null)return null;return (p.counts[lat]||0)/(a*djPickValue(p));}
+function djBiomass(p,lat){const d=djDensity(p,lat);const w=(p.weights&&parseFloat(p.weights[lat]))||0;if(d==null||!(w>0))return null;return d*w;}
+async function buildDjCountWB(b,withFormula,skipVol){
+skipVol=!!skipVol;
+const wb=new ExcelJS.Workbook();
+const ws=wb.addWorksheet('计数');
+const head=['门','纲','目','科','属','种','拉丁文'];
+const nPts=b.points.length;
+const lastC=7+Math.max(1,nPts);
+const LR=skipVol?1:3, PR=skipVol?1:3, HR=skipVol?2:4;
+ws.mergeCells(1,1,LR,7);
+setCellRT(ws,1,b.name+' 底栖动物计数（','ind.）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
+if(!skipVol){
+[['H1','采样面积','(m²)'],['H2','样品挑拣比例','(1/0.5/0.25)']].forEach(([c,t,u])=>{setCellRT(ws,c,t,u).alignment={vertical:'middle',horizontal:'center'};});
+b.points.forEach((p,i)=>{
+const c=8+i;
+setCell(ws,1,c,p.sampleArea==null?'':p.sampleArea,TIMES);
+setCell(ws,2,c,djPickValue(p),TIMES);
+});
+if(nPts){ws.mergeCells(PR,8,PR,lastC);setCell(ws,PR,8,'采样点位',SONG_B).alignment={horizontal:'center',vertical:'middle'};}
+}
+head.forEach((t,i)=>setCell(ws,HR,1+i,t,SONG_B,BLUE));
+for(let i=0;i<nPts;i++)setCell(ws,HR,8+i,b.points[i].name,TIMES_B,GREEN);
+const sp=sortByTax(allSpeciesOfBatch(b));
+const R0=HR+1, R1=HR+sp.length;
+sp.forEach((lat,ri)=>{
+const r=R0+ri, s=infoOf(lat);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(ws,r,1+i,s[k],SONG));
+setCellLat(ws,r,lat,8);
+b.points.forEach((p,i)=>{const n=p.counts[lat]||0;const cell=setCell(ws,r,8+i,n>0?n:'',TIMES);cell.alignment={vertical:'middle',horizontal:'center'};});
+});
+const tr=R1+2;
+setCell(ws,tr,7,'总计',SONG);
+b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(ws,tr,8+i,{formula:'SUM('+L+R0+':'+L+R1+')'},TIMES);});
+autoWidth(ws);
+return {wb, sp, R0, R1, nPts};
+}
+function mkDjHead(ws2,songPart,timesPart,b,nPts,lastC,startC){
+startC=startC||8;
+ws2.mergeCells(1,1,1,7);
+setCellRT(ws2,1,songPart,timesPart).alignment={vertical:'middle',horizontal:'center',wrapText:true};
+if(nPts){ws2.mergeCells(1,startC,1,lastC);const px=ws2.getCell(1,startC);px.value='采样点位';px.font=SONG_B;px.alignment={horizontal:'center',vertical:'middle'};}
+['门','纲','目','科','属','种','拉丁文'].forEach((t,i)=>setCell(ws2,2,1+i,t,SONG_B,BLUE));
+for(let i=0;i<nPts;i++)setCell(ws2,2,startC+i,b.points[i].name,TIMES_B,GREEN);
+}
+async function buildDjFullWB(b){
+const {wb, sp, R0, R1, nPts}=await buildDjCountWB(b, true);
+const lastC=7+Math.max(1,nPts);
+const DR0=3, DR1=2+sp.length;
+const wd=wb.addWorksheet('密度');
+mkDjHead(wd,b.name+' 底栖动物密度（','ind./m²）',b,nPts,lastC);
+sp.forEach((lat,ri)=>{
+const r=DR0+ri, s=infoOf(lat);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wd,r,1+i,s[k],SONG));
+setCellLat(wd,r,lat,8);
+b.points.forEach((p,i)=>{
+const c0=colLetter(7+i);
+const a=djAreaValue(p), rpick=djPickValue(p);
+const f=a==null?'':`IF(OR('计数'!${c0}${R0+ri}=""),"",ROUND('计数'!${c0}${R0+ri}/${a}${rpick===1?'':'/'+rpick},2))`;
+setCell(wd,r,8+i,f===''?'':{formula:f},TIMES);
+});
+});
+const tr=DR1+2;
+setCell(wd,tr,7,'总密度（ind./m²）',SONG);
+b.points.forEach((p,i)=>{const L=colLetter(7+i);setCell(wd,tr,8+i,{formula:'SUM('+L+DR0+':'+L+DR1+')'},TIMES);});
+const wbio=wb.addWorksheet('生物量');
+wbio.mergeCells(1,1,1,7);
+setCellRT(wbio,1,b.name+' 底栖动物生物量（','g/m²）').alignment={vertical:'middle',horizontal:'center',wrapText:true};
+const lastC2=8+2*Math.max(1,nPts);
+if(nPts){wbio.mergeCells(1,9,1,lastC2);const px=wbio.getCell(1,9);px.value='采样点位';px.font=SONG_B;px.alignment={horizontal:'center',vertical:'middle'};}
+['门','纲','目','科','属','种','拉丁文'].forEach((t,i)=>setCell(wbio,2,1+i,t,SONG_B,BLUE));
+b.points.forEach((p,i)=>{
+setCell(wbio,2,9+2*i,'湿重(g/ind.)',TIMES_B,GREEN);
+setCell(wbio,2,10+2*i,p.name,TIMES_B,GREEN);
+});
+sp.forEach((lat,ri)=>{
+const r=DR0+ri, s=infoOf(lat);
+['门','纲','目','科','属','种'].forEach((k,i)=>setCell(wbio,r,1+i,s[k],SONG));
+setCellLat(wbio,r,lat,8);
+b.points.forEach((p,i)=>{
+const w=(p.weights&&p.weights[lat]!=null)?p.weights[lat]:'';
+setCell(wbio,r,9+2*i,w===''?'':w,TIMES);
+const W=colLetter(8+2*i), D=colLetter(7+i);
+const bc=setCell(wbio,r,10+2*i,{formula:`IF(OR('密度'!${D}${r}="",${W}${r}=""),"",'密度'!${D}${r}*${W}${r})`},TIMES);
+bc.numFmt='0.0000';
+});
+});
+const tr2=DR1+2;
+setCell(wbio,tr2,7,'总湿重/总生物量（g/m²）',SONG);
+b.points.forEach((p,i)=>{
+const W=colLetter(8+2*i),B=colLetter(9+2*i);
+setCell(wbio,tr2,9+2*i,{formula:'SUM('+W+DR0+':'+W+DR1+')'},TIMES);
+setCell(wbio,tr2,10+2*i,{formula:'SUM('+B+DR0+':'+B+DR1+')'},TIMES);
+});
+autoWidth(wd);autoWidth(wbio);
+return {wb, sp, R0, R1, nPts};
+}
+async function buildDjWordDoc(b){
+let h="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><style>@page Section1{size:841.95pt 595.3pt;mso-page-orientation:landscape;margin:36pt}div.Section1{page:Section1}body{font-family:宋体;font-size:12pt}p{margin:0;padding:0}table{border-collapse:collapse;margin:0}td,th{border:1px solid #000;padding:4px 6px;font-size:12pt;word-break:break-all}th{font-weight:bold}.lat{font-family:'Times New Roman';font-style:italic}.num{font-family:'Times New Roman'}.nb{white-space:nowrap}</style></head><body><div class='Section1'>";
+b.points.forEach((p,i)=>{
+if(i===0)h+="<h1 style=\"text-align:center;font-size:18pt;margin-bottom:10pt\">底栖动物定量原始数据记录表</h1>";
+if(i>0)h+="<br clear='all' style='page-break-before:always'>";
+h+="<table style='width:100%;table-layout:fixed;border-collapse:collapse;margin:0;font-size:12pt'>";
+h+="<tr><th style='border:none'>采样点位名称：</th><td style='border:none' class='num'>"+esc(p.name)+"</td><th style='border:none'>采样面积（m²）：</th><td style='border:none' class='num'>"+(p.sampleArea??'')+"</td><th style='border:none'>挑拣比例：</th><td style='border:none' class='num'>"+({'1':'全挑拣','0.5':'挑拣 1/2','0.25':'挑拣 1/4'}[String(p.pickRatio)]||p.pickRatio||'全挑拣')+"</td></tr>";
+h+="<tr><th colspan='2'>物种名称</th><th colspan='2'>个体计数</th><th>总计</th><th>湿重（g/ind.）</th></tr>";
+sortByTax(Object.keys(p.counts).filter(l=>(p.counts[l]||0)>0)).forEach(lat=>{
+const n=p.counts[lat];
+const s=infoOf(lat);
+const st=(p.steps&&p.steps[lat]&&p.steps[lat].length)? p.steps[lat].join('+'):String(n);
+const w=(p.weights&&p.weights[lat]!=null)?p.weights[lat]:'';
+h+="<tr><td colspan='2' style='font-size:9pt;text-align:center;white-space:nowrap'>"+esc(s['种'])+"<br>"+latHTML(lat)+"</td><td colspan='2' style='font-size:9pt;text-align:left' class='num'>"+esc(st)+"</td><td style='font-size:12pt;text-align:center' class='num nb'>"+n+"</td><td style='text-align:center' class='num'>"+w+"</td></tr>";
+});
+h+="</table>";
+});
+h+="</div></body></html>";
+return new Blob(['\ufeff'+h],{type:'application/msword'});
+}
+
 function mkZooHead(ws2,songPart,timesPart,b,nPts,lastC,startC,mergeEnd){ // 第一行合并标题+采样点位，第二行 A2:H2 表头
 startC=startC||9;mergeEnd=mergeEnd||8;
 ws2.mergeCells(1,1,1,mergeEnd);
@@ -1422,6 +1616,7 @@ h+="</div></body></html>";
 return new Blob(['﻿'+h],{type:'application/msword'});
 }
 function buildWordDoc(b){
+if(b.cat==='dj_q')return buildDjWordDoc(b);
 if(b.cat==='zoo_q')return buildZooWordDoc(b);
 if(b.cat==='zz_q')return buildZzWordDoc(b);
 if(b.cat.slice(-2)==='_d')return buildDingWordDoc(b);
@@ -1461,6 +1656,7 @@ head.forEach((t,i)=>setCell(ws2,2,1+i,t,SONG_B,BLUE));
 for(let i=0;i<nPts;i++)setCell(ws2,2,startC+i,b.points[i].name,TIMES_B,GREEN);
 }
 async function buildFullWB(b){
+if(b.cat==='dj_q')return buildDjFullWB(b);
 if(b.cat==='zoo_q')return buildZooFullWB(b);
 if(b.cat==='zz_q')return buildZzFullWB(b);
 const {wb, sp, R0, R1, nPts}=await buildCountWB(b, true);
@@ -1560,7 +1756,7 @@ autoWidth(wdv,{fixed:{4:23,5:23,6:23,7:23}}); // DEFG列 4.40cm
 return wb;
 }
 function centerAll(wb){wb.eachSheet(ws=>{ws.eachRow({includeEmpty:false},row=>{row.eachCell({includeEmpty:false},cell=>{cell.alignment={vertical:'middle',horizontal:'center'};});});});}
-function missingVols(){const b=getBatch();const store=b[bioKey()];return allSpeciesOfBatch(b).filter(l=>!(store[l]>0));}
+function missingVols(){const b=getBatch();if(curCat().id==='dj_q')return [];const store=b[bioKey()];return allSpeciesOfBatch(b).filter(l=>!(store[l]>0));}
 let PENDING=null;
 function openVolModal(mode,miss){
 PENDING=mode;
