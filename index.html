@@ -123,7 +123,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div id="ptRow">
 <span id="ptSaved">已保存采样点位：0</span>
 <div id="ptChipsFlex"><div id="ptChips" style="white-space:nowrap"></div></div>
-<button class="btn sm" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goVolume()">体重/体积 ›</button>
+<button class="btn sm" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goVolume()">体长体积 ›</button>
 <button class="btn sm green" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goExport()">导出 ›</button>
 </div>
 <div class="card srch-wrap">
@@ -348,6 +348,7 @@ localStorage.setItem(LISTS[k].ls,JSON.stringify(data));
 setList(LIST_KEY);rebuildIndex();updateSpInfo();
 }
 const DB_KEY='phyto_v1';
+const APP_VER='2026-12-31a'; // 页面版本号：上传新版后各手机端会自动刷新一次
 let DB = JSON.parse(localStorage.getItem(DB_KEY)||'{"batches":[]}');
 function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(DB)); }
 // 八大类别（定性后续完善）
@@ -394,7 +395,7 @@ if(!c.ready){alert('「'+c.name+'」后续完善中');return;}
 const name=document.getElementById('newBatchName').value.trim();
 if(!name){alert('请输入批次名称');return;}
 if(!LISTS[c.list].sp.length&&!confirm('「'+LISTS[c.list].label+'」名录尚未上传，仍可新建批次（只能添加名录外物种计数）。继续？'))return;
-const b={id:uid(),name,cat:c.id,created:new Date().toLocaleDateString('zh-CN'),points:[],volumes:{},weights:{}};
+const b={id:uid(),name,cat:c.id,created:new Date().toLocaleDateString('zh-CN'),points:[],volumes:{},weights:{},bioMeta:{}};
 DB.batches.unshift(b); saveDB(); document.getElementById('newBatchName').value='';
 closeCatModal(); openBatch(b.id);
 }
@@ -592,6 +593,7 @@ else st[newLat]=st[old];
 delete st[old];
 }
 });
+{const bm=b.bioMeta||{};if(bm[old]){bm[newLat]=bm[old];delete bm[old];}}
 // 4) 若旧物种是本批次的名录外物种且更换后不再被引用，则从名录移除
 if(SESSION_CUSTOM.length){
 const idx=SESSION_CUSTOM.findIndex(x=>x['拉丁文']===old);
@@ -987,14 +989,17 @@ const b=getBatch();const miss=[];
 const store=b[bioKey()];
 SAVE_VOL_LATS.forEach((lat,idx)=>{
 const k=SAVE_VOL_KINDS[idx]||{kind:'manual'};
-if(k.kind==='fixed'){if(!(store[lat]>0))store[lat]=k.w;return;}
+const meta=b.bioMeta||(b.bioMeta={});
+if(k.kind==='fixed'){if(!(store[lat]>0))store[lat]=k.w;meta[lat]={kind:'fixed'};return;}
 const raw=document.getElementById('sv_'+idx).value.trim();
-const old=store[lat];
+const old=store[lat],m0=meta[lat];
 if(raw===''){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
 const nv=parseFloat(raw);
 if(!(nv>0)){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
-const w=zooWeightFrom(k,nv);
-if(old!=null&&old>0){store[lat]=+((old+w)/2).toFixed(6);}else{store[lat]=w;}
+if(old!=null&&old>0){
+if(m0&&m0.kind===k.kind&&m0.raw!=null){const nr=+((m0.raw+nv)/2).toFixed(4);meta[lat]={kind:k.kind,raw:nr};store[lat]=zooWeightFrom(k,nr);}
+else{store[lat]=+((old+zooWeightFrom(k,nv))/2).toFixed(6);meta[lat]={kind:k.kind,raw:nv};}
+}else{store[lat]=zooWeightFrom(k,nv);meta[lat]={kind:k.kind,raw:nv};}
 });
 if(miss.length){alert('以下物种必须填写：\n'+miss.join('、'));return;}
 saveDB();
@@ -1055,6 +1060,14 @@ function goVolume(){
 if(curCat().id==='dj_q'){alert('底栖动物：请在计数列表的物种行直接填写湿重（g/ind.）');return;}
 show('vVolume'); renderVolumes();
 }
+function updBio(lat,kind,val){
+const b=getBatch();const store=b[bioKey()];const meta=b.bioMeta||(b.bioMeta={});
+const raw=parseFloat(val);
+if(!(raw>0)){if(String(val).trim()===''){store[lat]=null;delete meta[lat];saveDB();}return;}
+if(kind==='len'){const k=zooKind(lat);store[lat]=zooWeightFrom(k,raw);}
+else{store[lat]=+(raw*1e-9).toFixed(12);}
+meta[lat]={kind,raw};saveDB();
+}
 function renderVolumes(){
 const b=getBatch();
 const lats=new Set();
@@ -1062,12 +1075,25 @@ b.points.forEach(p=>Object.entries(p.counts).forEach(([lat,n])=>{if(n>0)lats.add
 const arr=[...lats];
 if(!arr.length){document.getElementById('volList').innerHTML='<div class="empty">本批次还没有计数的物种</div>';return;}
 const store=b[bioKey()],unit=bioUnit();
+const zoo=curCat().id==='zoo_q';
+const meta=b.bioMeta||(b.bioMeta={});
 document.getElementById('volList').innerHTML='<div class="card">'+arr.map(lat=>{
 const v=store[lat];
 const _si=infoOf(lat);
-return `<div class="sp-row"><div class="sp-name">${esc(_si['种']||lat)}<span class="lat">${latHTML(lat)}</span></div>
-<input type="number" style="width:130px" placeholder="${unit}" value="${v!=null?v:''}" onchange="getBatch()['${bioKey()}']['${esc(lat)}']=parseFloat(this.value)||null;saveDB()">
-</div>`;
+let field;
+if(zoo){
+const k=zooKind(lat),m=meta[lat];
+if(k.kind==='fixed'){field='<div class="muted" style="width:130px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>';}
+else{
+let kind=m?m.kind:k.kind,raw=m?m.raw:null;
+if(raw==null&&v>0){if(kind==='len'){raw=+Math.pow(v/k.a,1/k.b).toFixed(4);}else{raw=+(v*1e9).toFixed(2);kind='vol';}}
+const ph=kind==='len'?'体长(mm)':'体积(μm³)';
+field=`<input type="number" style="width:130px" placeholder="${ph}" value="${raw!=null?raw:''}" onchange="updBio('${esc(lat)}','${kind}',this.value)">`;
+}
+}else{
+field=`<input type="number" style="width:130px" placeholder="${unit}" value="${v!=null?v:''}" onchange="getBatch()['${bioKey()}']['${esc(lat)}']=parseFloat(this.value)||null;saveDB()">`;
+}
+return `<div class="sp-row"><div class="sp-name">${esc(_si['种']||lat)}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
 }).join('')+'</div>';
 }
 function goExport(){ show('vExport'); renderExport(); }
@@ -1787,12 +1813,13 @@ setTimeout(kbFix,60);
 function closeVolModal(){PENDING=null;document.getElementById('volModal').classList.remove('on');}
 function confirmVolAndDownload(){
 const store=getBatch()[bioKey()]||{};let bad=0;
+const _b=getBatch();const meta=_b.bioMeta||(_b.bioMeta={});
 document.querySelectorAll('#volModalList input[data-vlat]').forEach(el=>{
 const lat=el.dataset.vlat;const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
-if(k.kind==='fixed'){store[lat]=k.w;return;}
+if(k.kind==='fixed'){store[lat]=k.w;meta[lat]={kind:'fixed'};return;}
 const raw=parseFloat(el.value);
 if(!(raw>0)){bad++;return;}
-store[lat]=zooWeightFrom(k,raw);
+store[lat]=zooWeightFrom(k,raw);meta[lat]={kind:k.kind,raw};
 });
 if(bad){alert('还有 '+bad+' 个物种未填（需大于 0）');return;}
 saveDB();
@@ -1901,6 +1928,14 @@ alert('打包失败，改为逐个下载');
 await downloadWord(); await downloadJiShu(); await downloadFull();
 }
 }
+(function(){try{
+fetch(location.href,{cache:'no-store'}).then(r=>r.text()).then(t=>{
+const m=t.match(/APP_VER='([^']+)'/);
+if(m&&m[1]&&m[1]!==APP_VER&&!sessionStorage.getItem('ver_reload')){
+sessionStorage.setItem('ver_reload','1');location.reload();
+}
+}).catch(()=>{});
+}catch(e){}})();
 updateSpInfo();
 loadSharedSpecies();
 renderBatches();
