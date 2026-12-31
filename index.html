@@ -123,7 +123,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div id="ptRow">
 <span id="ptSaved">已保存采样点位：0</span>
 <div id="ptChipsFlex"><div id="ptChips" style="white-space:nowrap"></div></div>
-<button class="btn sm" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goVolume()">体长体积 ›</button>
+<button class="btn sm" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goVolume()">体长/体积 ›</button>
 <button class="btn sm green" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goExport()">导出 ›</button>
 </div>
 <div class="card srch-wrap">
@@ -528,8 +528,24 @@ const b=getBatch();const el=document.getElementById('ptChips');if(!el)return;
 const bf=document.getElementById('btnFinish');
 if(cur.editPointId){const p=b.points.find(x=>x.id===cur.editPointId);if(bf)bf.textContent='✓ 更新采样点位 '+(p?p.name:'');}
 else if(bf)bf.textContent='✓ 完成本罐（保存采样点位）';
-el.innerHTML=b.points.map(p=>'<span class="chip" style="'+(cur.editPointId===p.id?'background:#e67e22;color:#fff;':'')+'cursor:pointer" onclick="loadPointForEdit(\''+p.id+'\')">'+esc(p.name)+' ✎ <b style="color:#c0392b" onclick="event.stopPropagation();deletePoint(\''+p.id+'\')">✕</b></span>').join('')+(b.points.length?'<span class="chip" style="cursor:pointer;background:#e8f6ee" onclick="exitEdit()">＋ 新采样点位</span>':'');
+el.innerHTML=b.points.map(p=>'<span class="chip" data-pid="'+p.id+'" style="'+(cur.editPointId===p.id?'background:#e67e22;color:#fff;':'')+'cursor:pointer" onclick="loadPointForEdit(\''+p.id+'\')">'+esc(p.name)+' ✎</span>').join('')+(b.points.length?'<span class="chip" style="cursor:pointer;background:#e8f6ee" onclick="exitEdit()">＋ 新采样点位</span>':'');
 }
+// 点位chip：长按弹出删除确认，再点确认才删除
+(function(){
+const el=document.getElementById('ptChips');if(!el)return;
+let t=null,pid=null,suppress=false,sx=0,sy=0;
+el.addEventListener('touchstart',e=>{
+const chip=e.target.closest('.chip');if(!chip||!chip.dataset.pid)return;
+sx=e.touches[0].clientX;sy=e.touches[0].clientY;pid=chip.dataset.pid;
+t=setTimeout(()=>{t=null;suppress=true;if(navigator.vibrate)navigator.vibrate(25);deletePoint(pid);},560);
+},{passive:true});
+el.addEventListener('touchmove',e=>{
+if(t&&(Math.abs(e.touches[0].clientX-sx)>10||Math.abs(e.touches[0].clientY-sy)>10)){clearTimeout(t);t=null;}
+},{passive:true});
+el.addEventListener('touchend',()=>{if(t){clearTimeout(t);t=null;}},{passive:true});
+el.addEventListener('touchcancel',()=>{if(t){clearTimeout(t);t=null;}},{passive:true});
+el.addEventListener('click',e=>{if(suppress){e.stopPropagation();e.preventDefault();suppress=false;}},true);
+})();
 function loadPointForEdit(id){
 const b=getBatch();const p=b.points.find(x=>x.id===id);if(!p)return;
 if(id!==cur.editPointId){
@@ -941,9 +957,16 @@ if(volLats.length&&!ding) openSaveVolModal(volLats);
 else alert('采样点位 '+p.name+' 已保存，可开始下一罐');
 }
 const ZOO_LEN_EQ={'溞属':[0.075,2.8501],'裸腹溞属':[0.083,2.3814],'秀体溞属':[0.042,1.7300],'薄皮溞属':[0.0189,2.3660],'象鼻溞属':[0.1845,2.6723]};
+// 《水生态监测技术要求 淡水浮游动物》简化体积公式 V(μm³)=c·a^x·b^y，a=体长(μm)，b=体宽(μm)
+const ZOO_AB_Z={'螺形龟甲轮虫':[0.13,1,2],'矩形龟甲轮虫':[0.33,2,1],'曲腿龟甲轮虫':[0.37,2,1],'臂尾裂足轮虫':[0.0988,1,1],'梳状疣毛轮虫':[0.52,1,2],'尖尾疣毛轮虫':[0.26,1,2],'长圆疣毛轮虫':[0.52,1,2],'脾状四肢轮虫':[0.52,1,2],'刺盖异尾轮虫':[0.52,1,2],'暗小异尾轮虫':[0.52,1,2],'裂痕鬼纹轮虫':[0.066,2,1],'角突臂尾轮虫':[0.2028,2,1],'萼花臂尾轮虫':[0.1924,2,1],'剪形臂尾轮虫':[0.208,2,1],'壶状臂尾轮虫':[0.1976,2,1],'敞水胶鞘轮虫':[0.26,1,2],'独角聚花轮虫':[0.26,1,2],'田奈同尾轮虫':[0.52,1,1],'对棘同尾轮虫':[0.52,1,1],'大肚须足轮虫':[0.1612,2,1]};
+const ZOO_AB_G={'三肢轮属':[0.52,1,1],'腔轮属':[0.208,2,1],'单趾轮属':[0.208,2,1],'多肢轮属':[0.39,2,1],'泡轮属':[0.2,2,1],'晶囊轮属':[0.52,1,2]};
 function zooKind(lat){ // 浮游动物体重录入方式：vol体积→体重 / len体长→回归 / fixed固定 / manual手填
 const s=infoOf(lat);const cat=s['类别']||'';
-if(cat==='轮虫')return {kind:'vol',label:'体积',unit:'μm³'};
+if(cat==='轮虫'){
+const ab=ZOO_AB_Z[(s['种']||'').replace(/\s+/g,'')]||ZOO_AB_G[s['属']||''];
+if(ab)return {kind:'ab',label:'体长体宽',unit:'μm',c:ab[0],x:ab[1],y:ab[2]};
+return {kind:'vol',label:'体积',unit:'μm³'};
+}
 if(cat==='桡足类'){
 if(((s['种']||'')+' '+lat).toLowerCase().indexOf('无节幼体')>=0||/naupli/i.test(lat))return {kind:'fixed',w:0.003};
 return {kind:'len',label:'体长',unit:'mm',a:0.0285,b:2.9509};
@@ -957,6 +980,7 @@ if(/thermocyclops|mesocyclops|cyclop|剑水蚤/.test(L))return {kind:'len',label
 return {kind:'vol',label:'体积',unit:'μm³'}; // 原生动物、浮游幼虫、无回归方程的枝角类等一律按体积换算
 }
 function zooWeightFrom(k,raw){
+if(k.kind==='ab')return +(k.c*Math.pow(raw[0],k.x)*Math.pow(raw[1],k.y)*1e-9).toFixed(12);
 if(k.kind==='vol')return +(raw*1e-9).toFixed(12);
 if(k.kind==='len')return +(k.a*Math.pow(raw,k.b)).toFixed(6);
 return raw;
@@ -975,8 +999,9 @@ SAVE_VOL_KINDS=SAVE_VOL_LATS.map(lat=>zoo?zooKind(lat):{kind:'manual'});
 const store=b[bioKey()];
 document.getElementById('saveVolList').innerHTML='<div class="muted" style="margin-bottom:8px">'+(zoo?'轮虫、原生动物、浮游幼虫及无回归方程的枝角类填体积(μm³)；溞属/裸腹溞属/秀体溞属/薄皮溞属/象鼻溞属及桡足类填体长(mm)自动算体重；无节幼体自动 0.003 mg/个':'已填过的可留空保持不变，重新填写取平均值')+'</div><div class="card">'+SAVE_VOL_LATS.map((lat,idx)=>{
 const s=infoOf(lat);const v=store[lat];const k=SAVE_VOL_KINDS[idx];
-const filled=v!=null&&v>0;
+const filled=v!=null&&v>0;const m=(b.bioMeta||{})[lat];
 const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
+k.kind==='ab'?`<div style="display:flex;gap:4px;width:120px"><input id="sv_${idx}_a" type="number" min="0" style="width:58px" placeholder="体长a(μm)" value="${m&&m.raw?m.raw[0]:''}"><input id="sv_${idx}_b" type="number" min="0" style="width:58px" placeholder="体宽b(μm)" value="${m&&m.raw?m.raw[1]:''}"></div>`:
 `<input id="sv_${idx}" type="number" min="0" style="width:120px" placeholder="${filled?'已填'+v+'，可改':'必填：'+k.label+'('+k.unit+')'}" value="${filled?v:''}">`;
 return `<div class="sp-row"><div class="sp-name">${esc(s['种'])}<span class="lat">${latHTML(lat)}</span></div>${field}</div>`;
 }).join('')+'</div>';
@@ -991,14 +1016,24 @@ SAVE_VOL_LATS.forEach((lat,idx)=>{
 const k=SAVE_VOL_KINDS[idx]||{kind:'manual'};
 const meta=b.bioMeta||(b.bioMeta={});
 if(k.kind==='fixed'){if(!(store[lat]>0))store[lat]=k.w;meta[lat]={kind:'fixed'};return;}
-const raw=document.getElementById('sv_'+idx).value.trim();
 const old=store[lat],m0=meta[lat];
+let nv;
+if(k.kind==='ab'){
+const va=document.getElementById('sv_'+idx+'_a'),vb=document.getElementById('sv_'+idx+'_b');
+const a=va?parseFloat(va.value):NaN,bb=vb?parseFloat(vb.value):NaN;
+if(!(a>0&&bb>0)){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
+nv=[a,bb];
+}else{
+const raw=document.getElementById('sv_'+idx).value.trim();
 if(raw===''){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
-const nv=parseFloat(raw);
+nv=parseFloat(raw);
 if(!(nv>0)){if(old==null||!(old>0))miss.push(infoOf(lat)['种']||lat);return;}
+}
 if(old!=null&&old>0){
-if(m0&&m0.kind===k.kind&&m0.raw!=null){const nr=+((m0.raw+nv)/2).toFixed(4);meta[lat]={kind:k.kind,raw:nr};store[lat]=zooWeightFrom(k,nr);}
-else{store[lat]=+((old+zooWeightFrom(k,nv))/2).toFixed(6);meta[lat]={kind:k.kind,raw:nv};}
+if(m0&&m0.kind===k.kind&&m0.raw!=null){
+if(k.kind==='ab'){const vn=k.c*Math.pow(nv[0],k.x)*Math.pow(nv[1],k.y);const s=Math.pow((old*1e9+vn)/2/vn,1/(k.x+k.y));const nr=[+(nv[0]*s).toFixed(2),+(nv[1]*s).toFixed(2)];meta[lat]={kind:'ab',raw:nr};store[lat]=zooWeightFrom(k,nr);}
+else{const nr=+((m0.raw+nv)/2).toFixed(4);meta[lat]={kind:k.kind,raw:nr};store[lat]=zooWeightFrom(k,nr);}
+}else{store[lat]=+((old+zooWeightFrom(k,nv))/2).toFixed(6);meta[lat]={kind:k.kind,raw:nv};}
 }else{store[lat]=zooWeightFrom(k,nv);meta[lat]={kind:k.kind,raw:nv};}
 });
 if(miss.length){alert('以下物种必须填写：\n'+miss.join('、'));return;}
@@ -1060,6 +1095,16 @@ function goVolume(){
 if(curCat().id==='dj_q'){alert('底栖动物：请在计数列表的物种行直接填写湿重（g/ind.）');return;}
 show('vVolume'); renderVolumes();
 }
+function updBioAB(lat,idx,val){
+const b=getBatch();const store=b[bioKey()];const meta=b.bioMeta||(b.bioMeta={});
+const k=zooKind(lat);if(k.kind!=='ab')return;
+const raw=parseFloat(val);
+const m=meta[lat]&&meta[lat].kind==='ab'&&meta[lat].raw?meta[lat]:{kind:'ab',raw:[null,null]};
+m.raw[idx]=raw>0?raw:null;
+if(m.raw[0]>0&&m.raw[1]>0){store[lat]=zooWeightFrom(k,m.raw);}
+else{store[lat]=null;}
+meta[lat]=m;saveDB();
+}
 function updBio(lat,kind,val){
 const b=getBatch();const store=b[bioKey()];const meta=b.bioMeta||(b.bioMeta={});
 const raw=parseFloat(val);
@@ -1084,6 +1129,11 @@ let field;
 if(zoo){
 const k=zooKind(lat),m=meta[lat];
 if(k.kind==='fixed'){field='<div class="muted" style="width:130px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>';}
+else if(k.kind==='ab'){
+let ra=null,rb=null;
+if(m&&m.raw){ra=m.raw[0];rb=m.raw[1];}
+field=`<div style="display:flex;gap:4px;width:130px"><input type="number" style="width:63px" placeholder="体长a(μm)" value="${ra!=null?ra:''}" onchange="updBioAB('${esc(lat)}',0,this.value)"><input type="number" style="width:63px" placeholder="体宽b(μm)" value="${rb!=null?rb:''}" onchange="updBioAB('${esc(lat)}',1,this.value)"></div>`;
+}
 else{
 let kind=m?m.kind:k.kind,raw=m?m.raw:null;
 if(raw==null&&v>0){if(kind==='len'){raw=+Math.pow(v/k.a,1/k.b).toFixed(4);}else{raw=+(v*1e9).toFixed(2);kind='vol';}}
@@ -1802,7 +1852,8 @@ document.getElementById('volModalList').innerHTML='<div class="card">'+miss.map(
 const k=zoo?zooKind(lat):{kind:'manual',label:bioWord(),unit:bioUnit()};
 const v=store[lat];
 const field=k.kind==='fixed'?'<div class="muted" style="width:120px;text-align:right;font-size:12px;line-height:34px">0.003 mg/个（自动）</div>':
-`<input type="number" min="0" style="width:120px" placeholder="${k.kind==='manual'?k.unit:k.label+'('+k.unit+')'}" value="${v!=null?v:''}" data-vlat="${esc(lat)}">`;
+k.kind==='ab'?`<div style="display:flex;gap:4px;width:120px"><input type="number" min="0" style="width:58px" placeholder="体长a(μm)" data-vlat="${esc(lat)}" data-vb="0"><input type="number" min="0" style="width:58px" placeholder="体宽b(μm)" data-vlat="${esc(lat)}" data-vb="1"></div>`:
+`<input type="number" min="0" style="width:120px" placeholder="${k.kind==='manual'?k.unit:k.label+'('+k.unit+')'}" value="${v!=null?v:''}" data-vlat="${esc(lat)}" data-vb="0">`;
 const badge=(v!=null&&v>0)?'<span class="chip" style="background:#e8f6ee;margin:2px 0 0 0;font-style:normal">已填'+(zoo?'体重':'体积')+'</span>':'';
 return `<div class="sp-row"><div class="sp-name">${esc(infoOf(lat)['种'])}<span class="lat">${latHTML(lat)}</span>${badge}</div>${field}</div>`;
 }).join('')+'</div>';
@@ -1814,12 +1865,17 @@ function closeVolModal(){PENDING=null;document.getElementById('volModal').classL
 function confirmVolAndDownload(){
 const store=getBatch()[bioKey()]||{};let bad=0;
 const _b=getBatch();const meta=_b.bioMeta||(_b.bioMeta={});
+const groups={};
 document.querySelectorAll('#volModalList input[data-vlat]').forEach(el=>{
-const lat=el.dataset.vlat;const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
+const lat=el.dataset.vlat;
+const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
 if(k.kind==='fixed'){store[lat]=k.w;meta[lat]={kind:'fixed'};return;}
-const raw=parseFloat(el.value);
-if(!(raw>0)){bad++;return;}
-store[lat]=zooWeightFrom(k,raw);meta[lat]={kind:k.kind,raw};
+(groups[lat]=groups[lat]||{})[el.dataset.vb||'0']=parseFloat(el.value);
+});
+Object.entries(groups).forEach(([lat,g])=>{
+const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
+if(k.kind==='ab'){const a=g['0'],bb=g['1'];if(!(a>0&&bb>0)){bad++;return;}store[lat]=zooWeightFrom(k,[a,bb]);meta[lat]={kind:'ab',raw:[a,bb]};}
+else{const r=g['0'];if(!(r>0)){bad++;return;}store[lat]=zooWeightFrom(k,r);meta[lat]={kind:k.kind,raw:r};}
 });
 if(bad){alert('还有 '+bad+' 个物种未填（需大于 0）');return;}
 saveDB();
