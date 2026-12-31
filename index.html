@@ -142,9 +142,13 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <!-- 视图3：体积补录 -->
 <div id="vVolume" class="view">
 <div class="card">
-<div class="muted">本批次已出现的物种，可直接修改已保存的数值（改动立即生效，覆盖旧值）。浮游植物/着生藻类填体积（μm³，湿重mg=体积×10⁻⁹）；浮游动物填体重（mg/个）；底栖动物在计数列表物种行直接填湿重。</div>
+<div class="muted">本批次已出现的物种，可直接修改已保存的数值。浮游植物/着生藻类填体积（μm³，湿重mg=体积×10⁻⁹）；浮游动物按体长/体宽/体积录入自动算体重；底栖动物在计数列表物种行直接填湿重。</div>
 </div>
 <div id="volList"></div>
+<div style="display:flex;gap:8px;padding:10px 12px;background:#fff;border:1px solid #e0e6ea;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:10px">
+<button class="btn green" style="flex:1" onclick="confirmVolEdit()">确定修改</button>
+<button class="btn gray" style="flex:1" onclick="cancelVolEdit()">暂不修改</button>
+</div>
 </div>
 <!-- 视图4：结果/导出 -->
 <div id="vExport" class="view">
@@ -370,7 +374,7 @@ function getBatch(){ return DB.batches.find(b=>b.id===cur.batchId); }
 const VIEWS=['vBatches','vCount','vVolume','vExport'];
 function show(v){
 VIEWS.forEach(x=>document.getElementById(x).classList.toggle('on',x===v));
-document.getElementById('btnBack').style.display = (v==='vBatches')?'none':'inline-block';
+document.getElementById('btnBack').style.display = (v==='vBatches'||v==='vVolume')?'none':'inline-block';
 document.getElementById('hdrTitle').textContent =
 {vBatches:'水生生物鉴定助手',vCount:(isDing()?'种类录入':'计数录入'),vVolume:(curCat().id==='zoo_q'?'物种体重':'补录体积'),vExport:'结果与下载'}[v];
 if(v==='vBatches')document.getElementById('hdrBatch').textContent='';
@@ -959,7 +963,7 @@ else alert('采样点位 '+p.name+' 已保存，可开始下一罐');
 const ZOO_LEN_EQ={'溞属':[0.075,2.8501],'裸腹溞属':[0.083,2.3814],'秀体溞属':[0.042,1.7300],'薄皮溞属':[0.0189,2.3660],'象鼻溞属':[0.1845,2.6723]};
 // 《水生态监测技术要求 淡水浮游动物》简化体积公式 V(μm³)=c·a^x·b^y，a=体长(μm)，b=体宽(μm)
 const ZOO_AB_Z={'螺形龟甲轮虫':[0.13,1,2],'矩形龟甲轮虫':[0.33,2,1],'曲腿龟甲轮虫':[0.37,2,1],'臂尾裂足轮虫':[0.0988,1,1],'梳状疣毛轮虫':[0.52,1,2],'尖尾疣毛轮虫':[0.26,1,2],'长圆疣毛轮虫':[0.52,1,2],'脾状四肢轮虫':[0.52,1,2],'刺盖异尾轮虫':[0.52,1,2],'暗小异尾轮虫':[0.52,1,2],'裂痕鬼纹轮虫':[0.066,2,1],'角突臂尾轮虫':[0.2028,2,1],'萼花臂尾轮虫':[0.1924,2,1],'剪形臂尾轮虫':[0.208,2,1],'壶状臂尾轮虫':[0.1976,2,1],'敞水胶鞘轮虫':[0.26,1,2],'独角聚花轮虫':[0.26,1,2],'田奈同尾轮虫':[0.52,1,1],'对棘同尾轮虫':[0.52,1,1],'大肚须足轮虫':[0.1612,2,1]};
-const ZOO_AB_G={'三肢轮属':[0.52,1,1],'腔轮属':[0.208,2,1],'单趾轮属':[0.208,2,1],'多肢轮属':[0.39,2,1],'泡轮属':[0.2,2,1],'晶囊轮属':[0.52,1,2]};
+const ZOO_AB_G={'三肢轮属':[0.52,1,2],'臂尾轮属':[0.2002,2,1],'腔轮属':[0.208,2,1],'单趾轮属':[0.208,2,1],'多肢轮属':[0.39,2,1],'泡轮属':[0.2,2,1],'晶囊轮属':[0.52,1,2]};
 function zooKind(lat){ // 浮游动物体重录入方式：vol体积→体重 / len体长→回归 / fixed固定 / manual手填
 const s=infoOf(lat);const cat=s['类别']||'';
 if(cat==='轮虫'){
@@ -1091,9 +1095,16 @@ rows.sort((a,b)=>b.Y-a.Y);
 return rows;
 }
 function relAbund(p,lat){ const N=Object.values(p.counts).reduce((a,b)=>a+b,0); return N? (p.counts[lat]||0)/N*100 : null; }
+let VOL_SNAP=null;
 function goVolume(){
 if(curCat().id==='dj_q'){alert('底栖动物：请在计数列表的物种行直接填写湿重（g/ind.）');return;}
+const b=getBatch();VOL_SNAP=JSON.stringify({w:b[bioKey()]||{},m:b.bioMeta||{}});
 show('vVolume'); renderVolumes();
+}
+function confirmVolEdit(){saveDB();VOL_SNAP=null;hintMsg('修改已保存');show('vCount');renderCount();}
+function cancelVolEdit(){
+if(VOL_SNAP){try{const b=getBatch();const sp=JSON.parse(VOL_SNAP);b[bioKey()]=sp.w;b.bioMeta=sp.m;saveDB();}catch(e){}}
+VOL_SNAP=null;show('vCount');renderCount();
 }
 function updBioAB(lat,idx,val){
 const b=getBatch();const store=b[bioKey()];const meta=b.bioMeta||(b.bioMeta={});
