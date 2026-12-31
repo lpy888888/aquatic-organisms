@@ -123,6 +123,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <div id="ptRow">
 <span id="ptSaved">已保存采样点位：0</span>
 <div id="ptChipsFlex"><div id="ptChips" style="white-space:nowrap"></div></div>
+<button class="btn sm" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goVolume()">体重/体积 ›</button>
 <button class="btn sm green" style="margin:0;flex-shrink:0;padding:6px 10px;font-size:12px;border-radius:8px" onclick="goExport()">导出 ›</button>
 </div>
 <div class="card srch-wrap">
@@ -141,7 +142,7 @@ h4.sec{font-size:15px;margin:16px 0 8px;color:var(--pri);}
 <!-- 视图3：体积补录 -->
 <div id="vVolume" class="view">
 <div class="card">
-<div class="muted">本批次已出现的物种，请对照名录填写体积（μm³）。App 按 湿重(mg)=体积×10⁻⁹ 计算生物量。可稍后再填，导出前填完即可。</div>
+<div class="muted">本批次已出现的物种，可直接修改已保存的数值（改动立即生效，覆盖旧值）。浮游植物/着生藻类填体积（μm³，湿重mg=体积×10⁻⁹）；浮游动物填体重（mg/个）；底栖动物在计数列表物种行直接填湿重。</div>
 </div>
 <div id="volList"></div>
 </div>
@@ -370,7 +371,7 @@ function show(v){
 VIEWS.forEach(x=>document.getElementById(x).classList.toggle('on',x===v));
 document.getElementById('btnBack').style.display = (v==='vBatches')?'none':'inline-block';
 document.getElementById('hdrTitle').textContent =
-{vBatches:'水生生物鉴定助手',vCount:(isDing()?'种类录入':'计数录入'),vVolume:'补录体积',vExport:'结果与下载'}[v];
+{vBatches:'水生生物鉴定助手',vCount:(isDing()?'种类录入':'计数录入'),vVolume:(curCat().id==='zoo_q'?'物种体重':'补录体积'),vExport:'结果与下载'}[v];
 if(v==='vBatches')document.getElementById('hdrBatch').textContent='';
 document.querySelector('header').classList.toggle('ctr',v==='vBatches');
 }
@@ -1063,7 +1064,8 @@ if(!arr.length){document.getElementById('volList').innerHTML='<div class="empty"
 const store=b[bioKey()],unit=bioUnit();
 document.getElementById('volList').innerHTML='<div class="card">'+arr.map(lat=>{
 const v=store[lat];
-return `<div class="sp-row"><div class="sp-name"><i>${esc(lat)}</i></div>
+const _si=infoOf(lat);
+return `<div class="sp-row"><div class="sp-name">${esc(_si['种']||lat)}<span class="lat">${latHTML(lat)}</span></div>
 <input type="number" style="width:130px" placeholder="${unit}" value="${v!=null?v:''}" onchange="getBatch()['${bioKey()}']['${esc(lat)}']=parseFloat(this.value)||null;saveDB()">
 </div>`;
 }).join('')+'</div>';
@@ -1742,7 +1744,7 @@ const wd2=wb.addWorksheet('优势种');
 sp.forEach((lat,ri)=>{
 const r=2+ri, s=infoOf(lat), rng=cc+sc+(R0+ri)+':'+lastC+(R0+ri);
 setCell(wd2,r,1,s['种'],SONG);
-setCell(wd2,r,2,lat,TIMES_I);
+setCellLat(wd2,r,lat,2);
 setCell(wd2,r,3,{formula:'SUM('+rng+')'},TIMES);
 setCell(wd2,r,4,{formula:'IF('+nPts+'=0,0,COUNTIF('+rng+',">0")/'+nPts+')'},TIMES);
 setCell(wd2,r,5,{formula:'IF(SUM('+cc+'H'+R0+':'+lastC+R1+')=0,0,C'+r+'/SUM('+cc+'H'+R0+':'+lastC+R1+')*D'+r+')'},TIMES);
@@ -1764,12 +1766,12 @@ autoWidth(wdv,{fixed:{4:23,5:23,6:23,7:23}}); // DEFG列 4.40cm
 return wb;
 }
 function centerAll(wb){wb.eachSheet(ws=>{ws.eachRow({includeEmpty:false},row=>{row.eachCell({includeEmpty:false},cell=>{cell.alignment={vertical:'middle',horizontal:'center'};});});});}
-function missingVols(){const b=getBatch();if(curCat().id==='dj_q')return [];const store=b[bioKey()];return allSpeciesOfBatch(b).filter(l=>!(store[l]>0));}
+function missingVols(){const b=getBatch();if(curCat().id==='dj_q')return [];const store=b[bioKey()]||{};return allSpeciesOfBatch(b).filter(l=>!(store[l]>0));}
 let PENDING=null;
 function openVolModal(mode,miss){
 PENDING=mode;
 const zoo=curCat().id==='zoo_q';
-const store=getBatch()[bioKey()];
+const store=getBatch()[bioKey()]||{};
 document.getElementById('volModalList').innerHTML='<div class="card">'+miss.map(lat=>{
 const k=zoo?zooKind(lat):{kind:'manual',label:bioWord(),unit:bioUnit()};
 const v=store[lat];
@@ -1784,7 +1786,7 @@ setTimeout(kbFix,60);
 }
 function closeVolModal(){PENDING=null;document.getElementById('volModal').classList.remove('on');}
 function confirmVolAndDownload(){
-const store=getBatch()[bioKey()];let bad=0;
+const store=getBatch()[bioKey()]||{};let bad=0;
 document.querySelectorAll('#volModalList input[data-vlat]').forEach(el=>{
 const lat=el.dataset.vlat;const k=(curCat().id==='zoo_q')?zooKind(lat):{kind:'manual'};
 if(k.kind==='fixed'){store[lat]=k.w;return;}
@@ -1828,10 +1830,11 @@ autoWidth(ws); // 种、拉丁文等列宽按内容自动调整
 centerAll(wb);
 return wb;
 }
+function catTag(b,d){const c=CATS.find(x=>x.id===(b.cat||'phyto_q'));let t=c?c.name:'';if(d)t=t.replace('定性','');return t?t+'-':'';}
 async function downloadDingXls(){
 const b=getBatch(); if(!b.points.length){alert('还没有采样点位');return;}
 const wb=await buildDingWB(b);
-await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-定性鉴定数据.xlsx'));
+await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-'+catTag(b)+'鉴定数据.xlsx'));
 }
 function buildDingWordDoc(b){
 const cat=CATS.find(c=>c.id===b.cat);
@@ -1855,12 +1858,12 @@ return new Blob(['﻿'+h],{type:'application/msword'});
 }
 async function downloadWord(){
 const b=getBatch(); if(!b.points.length){alert('还没有采样点位');return;}
-saveAs(buildWordDoc(b), b.name+'-原始数据记录表.doc');
+saveAs(buildWordDoc(b), b.name+'-'+catTag(b)+'原始数据记录表.doc');
 }
 async function downloadJiShu(){
 const b=getBatch(); if(!b.points.length){alert('还没有采样点位');return;}
 const wb=await buildJiShuWB(b);
-await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-计数数据.xlsx'));
+await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-'+catTag(b)+'计数数据.xlsx'));
 }
 async function downloadFull(){
 const b=getBatch(); if(!b.points.length){alert('还没有采样点位');return;}
@@ -1873,7 +1876,7 @@ const b=getBatch();
 const {wb,sp,R0,R1,nPts}=await buildFullWB(b);
 await addDiversitySheets(wb,b,sp,R0,R1,nPts,(b.cat==='zoo_q'?'I':'H'));
 centerAll(wb);
-await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-鉴定数据.xlsx'));
+await wb.xlsx.writeBuffer().then(buf=>saveAs(new Blob([buf]),b.name+'-'+catTag(b)+'鉴定数据.xlsx'));
 }
 async function downloadAll(){
 const b=getBatch(); if(!b.points.length){alert('还没有采样点位');return;}
@@ -1885,14 +1888,14 @@ async function doDownloadAll(){
 const b=getBatch();
 try{
 const zip=new JSZip();
-zip.file(b.name+'-原始数据记录表.doc', await buildWordDoc(b));
+zip.file(b.name+'-'+catTag(b)+'原始数据记录表.doc', await buildWordDoc(b));
 const {wb,sp,R0,R1,nPts}=await buildFullWB(b);
 await addDiversitySheets(wb,b,sp,R0,R1,nPts,(b.cat==='zoo_q'?'I':'H'));
 centerAll(wb);
-zip.file(b.name+'-鉴定数据.xlsx', await wb.xlsx.writeBuffer());
-zip.file(b.name+'-计数数据.xlsx', await (await buildJiShuWB(b)).xlsx.writeBuffer());
+zip.file(b.name+'-'+catTag(b)+'鉴定数据.xlsx', await wb.xlsx.writeBuffer());
+zip.file(b.name+'-'+catTag(b)+'计数数据.xlsx', await (await buildJiShuWB(b)).xlsx.writeBuffer());
 const bl=await zip.generateAsync({type:'blob'});
-saveAs(bl,b.name+'-全部数据.zip');
+saveAs(bl,b.name+'-'+catTag(b)+'全部数据.zip');
 }catch(err){
 alert('打包失败，改为逐个下载');
 await downloadWord(); await downloadJiShu(); await downloadFull();
